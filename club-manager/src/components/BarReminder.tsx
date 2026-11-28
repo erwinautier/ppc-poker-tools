@@ -22,7 +22,9 @@ export function BarReminder() {
         <div className="row end">
           <button className="btn" onClick={() => void close()}>Plus tard</button>
           <button className="btn" onClick={() => void close('/buvette')}>Voir mon ardoise</button>
-          <button className="btn primary" onClick={() => void close('/buvette?payer')}>J'ai payé</button>
+          {d.online?.on && s.open >= b.ONLINE_MIN
+            ? <><button className="btn" onClick={() => void close('/buvette?payer')}>J'ai payé</button><button className="btn primary" onClick={() => void close('/buvette?carte')}>Payer par carte</button></>
+            : <button className="btn primary" onClick={() => void close('/buvette?payer')}>J'ai payé</button>}
         </div>
       </div>
     </Modal>

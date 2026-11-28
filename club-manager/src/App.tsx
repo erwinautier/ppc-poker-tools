@@ -3,6 +3,7 @@ import { getDA, logoFile, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
 import { mountLock, rememberAccess, takeReturn, type Access } from '../../shared/ppc-acces.js';
 import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
+import { unseen } from './lib/bar';
 import { BarReminder } from './components/BarReminder';
 import { BarPage } from './pages/Bar';
 import { BarCounter } from './pages/BarCounter';
@@ -110,23 +111,23 @@ function Forbidden({ who = 'gestionnaires' }: { who?: string }) {
   );
 }
 
-const Badge = ({ n = 0, what = '' }: { n?: number; what?: string }) => n > 0 ? <span className="badge"><span aria-hidden="true">{n}</span><span className="sr-only">, {n} {what}{n > 1 ? 's' : ''} à valider</span></span> : null;
+const Badge = ({ n = 0, what = '', tail = 'à valider' }: { n?: number; what?: string; tail?: string }) => n > 0 ? <span className="badge"><span aria-hidden="true">{n}</span><span className="sr-only">, {n} {what}{n > 1 ? 's' : ''} {tail}</span></span> : null;
 
 function TopBar({ section }: { section: string }) {
   const da = useSyncExternalStore(subscribeDA, getDA);
   const { isStaff, me, user, pending } = useClub();
   const { data: d } = useBar();
   const showBar = !!d && !!me;
-  const barCount = d?.validate ? d.team?.pending.length ?? 0 : 0;
+  const barCount = (d?.validate ? d.team?.pending.length ?? 0 : 0) + unseen(d);
   const member = useClub().account === 'ok';
-  const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; desktop?: boolean }[] = !member ? [
+  const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; tail?: string; desktop?: boolean }[] = !member ? [
     // Sans compte validé : le Club est sous cadenas, il ne reste que la connexion.
     { href: '#/compte', label: user ? 'Mon compte' : 'Connexion', short: user ? 'Compte' : 'Connexion', icon: 'user', on: section === 'compte' },
   ] : [
     { href: '#/', label: 'Accueil', icon: 'home', on: section === '' },
     { href: '#/tournois', label: 'Tournois', icon: 'calendar', on: section === 'tournois' || section === 't' },
     { href: '#/championnats', label: 'Championnats', short: 'Classement', icon: 'trophy', on: section === 'championnats' || section === 'c' },
-    ...(showBar ? [{ href: '#/buvette', label: 'Buvette', icon: 'cup' as const, on: section === 'buvette', count: barCount, what: 'paiement' }] : []),
+    ...(showBar ? [{ href: '#/buvette', label: 'Buvette', icon: 'cup' as const, on: section === 'buvette', count: barCount, what: 'paiement', tail: 'à traiter' }] : []),
     ...(isStaff ? [
       // Sept entrées ne tiennent pas sur un téléphone : les structures passent par la page Tournois.
       { href: '#/structures', label: 'Structures', short: 'Blindes', icon: 'layers' as const, on: section === 'structures', desktop: showBar },
@@ -144,13 +145,13 @@ function TopBar({ section }: { section: string }) {
           </a>
           <span className="spacer" />
           <nav className="nav" aria-label="Navigation principale">
-            {items.map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={17} />{i.label}<Badge n={i.count} what={i.what} /></a>)}
+            {items.map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={17} />{i.label}<Badge n={i.count} what={i.what} tail={i.tail} /></a>)}
           </nav>
           <button type="button" className="ppc-da-switch" onClick={toggleDA} title="Changer de direction artistique" aria-label="Changer de direction artistique" />
         </div>
       </header>
       <nav className="bottomnav" aria-label="Navigation principale">
-        {items.filter(i => !i.desktop).map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={21} />{i.short ?? i.label}<Badge n={i.count} what={i.what} /></a>)}
+        {items.filter(i => !i.desktop).map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={21} />{i.short ?? i.label}<Badge n={i.count} what={i.what} tail={i.tail} /></a>)}
       </nav>
     </>
   );

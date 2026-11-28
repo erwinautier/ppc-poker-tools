@@ -25,6 +25,7 @@ const PATHS = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14',
   check: 'M4 12l6 6L20 6',
+  card: 'M3 6h18v12H3zM3 10h18M7 15h4',
   close: 'M6 6l12 12M18 6L6 18',
   cup: 'M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M8 3v3M12 3v3',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l4 2',
