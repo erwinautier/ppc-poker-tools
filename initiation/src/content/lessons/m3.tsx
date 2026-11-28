@@ -316,7 +316,7 @@ function legal(id: string, situation: string, answers: number[], feedback: strin
 
 const LEGAL_BANK = [
   () => legal('', 'Au flop, personne n’a encore misé.', [0, 1, 4, 5], 'Personne n’a misé : rien à suivre ni à relancer. Se coucher est permis, mais inutile : checker ne coûte rien.'),
-  () => legal('', `Au turn, ton adversaire mise ${chips(pick([200, 300, 450, 800]))}.`, [2, 3, 4, 5], 'Face à une mise : se coucher, suivre ou relancer (faire tapis est une relance). Checker n’est plus possible.'),
+  () => legal('', `À la turn, ton adversaire mise ${chips(pick([200, 300, 450, 800]))}.`, [2, 3, 4, 5], 'Face à une mise : se coucher, suivre ou relancer (faire tapis est une relance). Checker n’est plus possible.'),
   () => legal('', 'Préflop, tu es grosse blinde et tout le monde a seulement suivi.', [0, 3, 4, 5], 'Ta grosse blinde compte comme une mise : tu peux checker ou relancer.'),
   () => legal('', 'Ton seul adversaire fait tapis pour 500. Il te reste 3 000.', [2, 4], 'Ton adversaire n’a plus de jetons : relancer n’aurait aucun sens. Tu suis ses 500 ou tu te couches.'),
   () => legal('', 'À la river, tu parles en premier.', [0, 1, 4, 5], 'Personne n’a misé avant toi : tu peux checker ou miser.'),
@@ -327,7 +327,7 @@ function minRaiseItem(id: string): NumberItem {
   const t = randInt(0, 2);
   if (t === 0) {
     const x = b * pick([2, 3, 4, 5]);
-    return { kind: 'number', id, prompt: `Blindes ${b / 2}/${b}. Au flop, ton adversaire mise ${chips(x)}. Tu veux relancer : à combien au minimum (montant total de ta mise) ?`, answer: 2 * x, feedback: `Il a misé ${chips(x)} : ta relance doit ajouter au moins ${chips(x)} de plus, soit ${chips(2 * x)}.` };
+    return { kind: 'number', id, prompt: `Blindes ${b / 2}/${b}. Au flop, ton adversaire mise ${chips(x)}. Tu veux relancer : à combien au minimum (montant total de ta relance) ?`, answer: 2 * x, feedback: `Il a misé ${chips(x)} : ta relance doit ajouter au moins ${chips(x)} de plus, soit ${chips(2 * x)}.` };
   }
   if (t === 1) {
     const x = Math.round(b * pick([2, 2.5, 3]));
@@ -335,7 +335,7 @@ function minRaiseItem(id: string): NumberItem {
   }
   const x = b * pick([2, 3]);
   const y = x * pick([2, 3]);
-  return { kind: 'number', id, prompt: `Blindes ${b / 2}/${b}. Au flop, Alice mise ${chips(x)}, Bob relance à ${chips(y)}. Tu veux relancer à ton tour : à combien au minimum ?`, answer: y + (y - x), feedback: `Bob a augmenté la mise de ${chips(y - x)}. Il faut au moins ${chips(y)} + ${chips(y - x)} = ${chips(2 * y - x)}.` };
+  return { kind: 'number', id, prompt: `Blindes ${b / 2}/${b}. Au flop, Alice mise ${chips(x)}, Bob relance à ${chips(y)}. Tu veux sur-relancer : à combien au minimum ?`, answer: y + (y - x), feedback: `Bob a augmenté la mise de ${chips(y - x)} (de ${chips(x)} à ${chips(y)}). Ta sur-relance doit ajouter au moins autant : ${chips(y)} + ${chips(y - x)} = ${chips(2 * y - x)}.` };
 }
 
 const L8: Lesson = {
@@ -349,8 +349,8 @@ const L8: Lesson = {
       legal('l8-2', 'Au flop, ton adversaire mise 200.', [2, 3, 4, 5], 'Face à une mise : se coucher, suivre ou relancer. Checker n’est plus possible.', 'Face à une mise : se coucher, suivre ou relancer. Plus question de checker.'),
       legal('l8-3', 'Préflop, tu es grosse blinde et tout le monde a seulement suivi.', [0, 3, 4, 5], 'Ta grosse blinde compte déjà comme une mise : tu peux checker ou relancer.', 'La grosse blinde compte comme une mise : en grosse blinde, on peut checker si personne n’a relancé.'),
       { kind: 'number', id: 'l8-4', prompt: 'Blindes 50/100. Au flop, personne n’a misé. Quelle est la mise minimale ?', answer: 100, insight: 'La mise minimale vaut une grosse blinde.', feedback: 'Une grosse blinde, soit 100.' },
-      { kind: 'number', id: 'l8-5', prompt: 'Au flop, ton adversaire mise 300. Tu veux relancer : à combien au minimum (montant total de ta mise) ?', answer: 600, insight: 'Une relance doit augmenter la mise d’au moins l’écart de la mise précédente.', feedback: 'Il a misé 300 : ta relance doit ajouter au moins 300 de plus, soit 600 au total.' },
-      { kind: 'number', id: 'l8-6', prompt: 'Blindes 50/100. Préflop, un joueur relance à 250. Tu veux sur-relancer : à combien au minimum ?', answer: 400, feedback: 'Il a ajouté 150 à la grosse blinde (100 → 250). Ta relance doit ajouter au moins 150 : 250 + 150 = 400.' },
+      { kind: 'number', id: 'l8-5', prompt: 'Au flop, ton adversaire mise 300. Tu veux relancer : à combien au minimum (montant total de ta relance) ?', answer: 600, insight: 'Une relance doit ajouter au moins autant que la dernière augmentation : face à une mise de 300, au moins 300 de plus.', feedback: 'Il a misé 300 : ta relance doit ajouter au moins 300 de plus, soit 600 au total.' },
+      { kind: 'number', id: 'l8-6', prompt: 'Blindes 50/100. Préflop, un joueur relance à 250. Tu veux sur-relancer : à combien au minimum ?', answer: 400, insight: 'Préflop, la grosse blinde compte comme la mise : la première relance l’augmente, la sur-relance doit l’augmenter au moins d’autant.', feedback: 'Il a ajouté 150 à la grosse blinde (100 → 250). Ta sur-relance doit ajouter au moins 150 : 250 + 150 = 400.' },
       { kind: 'choice', id: 'l8-7', prompt: 'Tu as 1 500 jetons. En No Limit, combien peux-tu miser au maximum ?', options: ['La taille du pot', '1 500 : tout ton tapis', 'Deux grosses blindes'], answer: 1, insight: 'En No Limit, la seule limite est ton tapis.', feedback: 'En No Limit, tu peux toujours miser tout ton tapis.' },
     ],
   },
@@ -362,13 +362,15 @@ const L8: Lesson = {
           <tbody>
             <tr><td>Personne n’a misé</td><td><T k="check">checker</T>, <T k="miser">miser</T>, faire tapis</td></tr>
             <tr><td>Face à une mise</td><td><T k="coucher">se coucher</T>, <T k="suivre">suivre</T>, <T k="relancer">relancer</T>, faire tapis</td></tr>
+            <tr><td>Face à une relance</td><td>se coucher, suivre, <T k="surrelancer">sur-relancer</T>, faire tapis</td></tr>
           </tbody>
         </table>
         <div className="key-box prose">
           <h3>Les montants</h3>
           <ul>
             <li>Mise minimale : <strong>une grosse blinde</strong>.</li>
-            <li><T k="minraise">Relance minimale</T> : on ajoute <strong>au moins l’écart</strong> de la mise ou relance précédente. Mise de 300 → relance à 600 au moins. Ouverture à 250 (blindes 50/100) → sur-relance à 400 au moins.</li>
+            <li><T k="minraise">Relance minimale</T> : on ajoute <strong>au moins autant que la dernière augmentation</strong>. Mise de 300 → relance à 600 au moins. Mise de 200, relance à 600 (+400) → sur-relance à 1 000 au moins.</li>
+            <li>Préflop, la grosse blinde compte comme la mise : blindes 50/100, relance à 250 (+150) → sur-relance à 400 au moins.</li>
             <li>En No Limit, la seule limite est ton tapis : tu peux <T k="allin">faire tapis</T> à tout moment.</li>
           </ul>
         </div>
@@ -382,12 +384,12 @@ const L8: Lesson = {
   fiche: {
     essentiel: [
       'Personne n’a misé : checker, miser ou faire tapis.',
-      'Face à une mise : se coucher, suivre, relancer ou faire tapis.',
+      'Face à une mise : se coucher, suivre, relancer ou faire tapis. Face à une relance : on peut sur-relancer.',
       'Mise minimale : une grosse blinde.',
-      'Relance minimale : ajouter au moins l’écart de la mise ou relance précédente.',
+      'Relance (ou sur-relance) minimale : ajouter au moins autant que la dernière augmentation.',
       'En No Limit, on peut miser tout son tapis à tout moment.',
     ],
-    blocks: [{ kind: 'table', title: 'Exemples de relance minimale (blindes 50/100)', head: ['Situation', 'Relance minimale'], rows: [['Mise de 300 au flop', '600'], ['Ouverture à 250 préflop', '400'], ['Mise de 200, relance à 600', '1 000']] }],
+    blocks: [{ kind: 'table', title: 'Exemples de relance minimale (blindes 50/100)', head: ['Situation', 'Minimum'], rows: [['Mise de 300 au flop', 'Relance à 600'], ['Relance à 250 préflop', 'Sur-relance à 400'], ['Mise de 200, relance à 600', 'Sur-relance à 1 000']] }],
     pieges: ['Checker face à une mise.', 'Relancer d’un montant trop petit.', 'Se coucher alors qu’on pouvait checker.'],
   },
 };
