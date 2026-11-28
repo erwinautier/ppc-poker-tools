@@ -1,8 +1,10 @@
-import { lessonById } from './content';
+import { lessonById, parcoursOf } from './content';
 import { LessonView } from './components/LessonView';
-import { Academie, Fiches, Lexique, Parcours } from './components/Screens';
+import { Academie, Fiches, Lexique, MembersOnly, Parcours, membersOnly } from './components/Screens';
 import { ReglementHome, SerieView } from './components/Reglement';
 import { serieById } from './content/reglement';
+import { useAccess } from './lib/account';
+import { getStore } from './lib/progress';
 import { go, useRoute } from './lib/router';
 
 export default function App() {
@@ -10,20 +12,28 @@ export default function App() {
   const lesson = route.name === 'lecon' ? lessonById(route.id) : undefined;
   const serie = route.name === 'serie' ? serieById(route.id) : undefined;
   const showNav = route.name !== 'lecon' && route.name !== 'serie';
+  const access = useAccess();
+  // L'Exploration (parcours et leçons) et le règlement (séries) : réservés aux adhérents.
+  const reglement = route.name === 'reglement' || route.name === 'serie';
+  const reserved = (route.name === 'parcours' && membersOnly(route.p ?? getStore().lastParcours ?? 'initiation'))
+    || (!!lesson && membersOnly(parcoursOf(lesson).id))
+    || reglement;
+  const locked = reserved && access !== 'member';
 
   return (
     <>
       <div className="ppc-stripe" aria-hidden="true" />
       <div className="page">
+        {locked && <MembersOnly what={reglement ? 'reglement' : 'exploration'} />}
         {route.name === 'academie' && <Academie />}
-        {route.name === 'parcours' && <Parcours p={route.p} />}
+        {route.name === 'parcours' && !locked && <Parcours p={route.p} />}
         {route.name === 'lexique' && <Lexique />}
         {route.name === 'fiches' && <Fiches />}
-        {route.name === 'reglement' && <ReglementHome />}
-        {route.name === 'serie' && (serie
+        {route.name === 'reglement' && !locked && <ReglementHome />}
+        {route.name === 'serie' && !locked && (serie
           ? <SerieView key={serie.id} serie={serie} />
           : <div className="card stack"><p>Cette série n’existe pas.</p><button className="btn" onClick={() => go({ name: 'reglement' })}>← Retour au règlement</button></div>)}
-        {route.name === 'lecon' && (lesson
+        {route.name === 'lecon' && !locked && (lesson
           ? <LessonView key={lesson.id} lesson={lesson} phase={route.phase} />
           : <div className="card stack"><p>Cette leçon n’existe pas.</p><button className="btn" onClick={() => go({ name: 'academie' })}>← Retour à l’Académie</button></div>)}
       </div>

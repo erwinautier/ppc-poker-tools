@@ -165,6 +165,45 @@
     .join:hover { background: var(--ppc-or); color: var(--ppc-prune); }
     .join:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     :root[data-da="nuit"] .join { text-transform: uppercase; font-size: 0.74rem; letter-spacing: 0.12em; }
+    .header-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    button.join { font: inherit; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.06em; cursor: pointer; background: var(--ppc-or); color: var(--ppc-prune); }
+    button.join:hover { background: transparent; color: var(--ppc-or); }
+    :root[data-da="nuit"] button.join { text-transform: uppercase; font-size: 0.74rem; letter-spacing: 0.12em; }
+
+    /* Visiteur ou compte pas encore validé : outils réservés aux adhérents */
+    .notice {
+      width: 100%;
+      max-width: 580px;
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .notice b { color: var(--text); }
+    .app-card { position: relative; }
+    .lock-badge { display: none; }
+    .app-card.locked { cursor: not-allowed; }
+    .app-card.locked:hover { transform: none; background: var(--surface); border-color: var(--border); }
+    .app-card.locked > :not(.lock-badge) { opacity: 0.42; filter: grayscale(1); }
+    .app-card.locked .lock-badge {
+      display: grid;
+      place-items: center;
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
     /* Séparateur aux quatre enseignes, comme sur le flyer */
     .suits {
@@ -351,14 +390,19 @@
         <h1 class="title">Poker Tools</h1>
         <p class="motto">Apprends. Progresse. Partage.</p>
       </div>
-      <a href="/rejoindre/" class="join">Rejoindre le club</a>
+      <div class="header-actions">
+        <a href="/rejoindre/" class="join">Rejoindre le club</a>
+        <button type="button" class="join" data-login hidden>Se connecter</button>
+      </div>
     </div>
 
     <div class="suits only-nuit" aria-hidden="true">♣♦♥♠</div>
 
+    <p class="notice" data-notice hidden></p>
+
     <div class="grid">
 
-      <a href="/club/" class="app-card or">
+      <a href="/club/" data-members class="app-card or">
         <div class="app-icon">📅</div>
         <div class="app-name">Le Club</div>
         <p class="app-desc">
@@ -375,7 +419,7 @@
         </div>
       </a>
 
-      <a href="/carnet/" class="app-card">
+      <a href="/carnet/" data-members class="app-card">
         <div class="app-icon">📝</div>
         <div class="app-name">Carnet de mains</div>
         <p class="app-desc">
@@ -396,7 +440,7 @@
         <div class="app-icon">🎓</div>
         <div class="app-name">Académie PPC</div>
         <p class="app-desc">
-          Les cours interactifs du club, sans compte ni inscription. Choisis ton parcours : l’Initiation pour débuter, l’Exploration pour aller plus loin (vocabulaire en VO, ranges, sizing), ou « Connaître le règlement » pour maîtriser le ROPTA en situations. Défis, bilans, entraînements et fiches PDF.
+          Les cours interactifs du club. L’Initiation, pour débuter, est ouverte à tous sans compte ; l’Exploration, pour aller plus loin (vocabulaire en VO, ranges, sizing), et « Connaître le règlement », le règlement des tournois (ROPTA) en situations, sont réservés aux adhérents. Défis, bilans, entraînements et fiches PDF.
         </p>
         <div class="app-tags">
           <span class="tag">Initiation</span>
@@ -410,7 +454,7 @@
         </div>
       </a>
 
-      <a href="/editor/" class="app-card">
+      <a href="/editor/" data-members class="app-card">
         <div class="app-icon">✏️</div>
         <div class="app-name">Range Editor</div>
         <p class="app-desc">
@@ -427,7 +471,7 @@
         </div>
       </a>
 
-      <a href="/trainer/" class="app-card or">
+      <a href="/trainer/" data-members class="app-card or">
         <div class="app-icon">🎯</div>
         <div class="app-name">Poker Trainer</div>
         <p class="app-desc">
@@ -444,7 +488,7 @@
         </div>
       </a>
 
-      <a href="/equity/" class="app-card">
+      <a href="/equity/" data-members class="app-card">
         <div class="app-icon">🧮</div>
         <div class="app-name">Calculateur d'équité</div>
         <p class="app-desc">
@@ -480,6 +524,53 @@
     buttons.forEach(b => b.addEventListener('click', () => setDA(b.dataset.daChoice)));
     subscribeDA(sync);
     sync();
+  </script>
+
+  <script type="module">
+    // Outils réservés aux adhérents : cadenas sur les cartes tant que le compte n'est pas validé.
+    // Seules l'Académie (Initiation) et la page « Rejoindre le club » restent ouvertes ;
+    // chaque app vérifie aussi de son côté (voir shared/ppc-acces.js).
+    import { getAccess, goLogin, refreshAccess, subscribeAccess } from '../shared/ppc-acces.js';
+    const cards = document.querySelectorAll('[data-members]');
+    const login = document.querySelector('[data-login]');
+    const notice = document.querySelector('[data-notice]');
+    const PADLOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+    cards.forEach(card => {
+      const badge = document.createElement('span');
+      badge.className = 'lock-badge';
+      badge.innerHTML = PADLOCK + '<span class="sr-only">Réservé aux adhérents</span>';
+      card.prepend(badge);
+      card.addEventListener('click', e => {
+        if (!card.classList.contains('locked')) return;
+        e.preventDefault();
+        const level = getAccess();
+        if (level === 'visitor' || level === 'unknown') goLogin(card.href);
+        else notice.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+    login.addEventListener('click', () => goLogin());
+    const TEXT = {
+      visitor: '<b>Les outils du club sont réservés aux adhérents.</b> Connecte-toi pour y accéder. L’Académie (parcours Initiation) est ouverte à tous.',
+      unknown: '<b>Connexion à rafraîchir.</b> Vérifie ton accès pour ouvrir les outils du club. L’Académie (parcours Initiation) reste ouverte.',
+      pending: '<b>Ton compte attend la validation du bureau.</b> Les outils du club s’ouvriront dès qu’il sera validé. En attendant, l’Académie (parcours Initiation) t’est ouverte.',
+      refused: '<b>Ton compte n’est pas validé par le club.</b> Pour toute question, écris au bureau. L’Académie (parcours Initiation) reste ouverte.',
+    };
+    function apply() {
+      const level = getAccess();
+      // « checking » : réponse en route, on ne grise pas (chaque app vérifie de toute façon).
+      const locked = level !== 'member' && level !== 'checking';
+      cards.forEach(card => {
+        card.classList.toggle('locked', locked);
+        if (locked) card.setAttribute('aria-disabled', 'true'); else card.removeAttribute('aria-disabled');
+      });
+      login.hidden = !(level === 'visitor' || level === 'unknown');
+      login.textContent = level === 'unknown' ? 'Vérifier mon accès' : 'Se connecter';
+      notice.hidden = !locked;
+      notice.innerHTML = TEXT[level] ?? '';
+    }
+    subscribeAccess(apply);
+    apply();
+    refreshAccess();
   </script>
 </body>
 </html>

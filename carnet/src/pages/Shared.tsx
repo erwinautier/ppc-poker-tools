@@ -6,12 +6,14 @@ import { STREETS } from '../lib/engine';
 import { heroLine, ctxText, type HandData } from '../lib/hand';
 import { go } from '../lib/router';
 import { decodeHand } from '../lib/share';
+import { useAccess } from '../lib/session';
 import { FULL_MESSAGE, newId, saveHand } from '../lib/store';
 import { optionLabel, questionsOf, type Question } from '../lib/vote';
 import { Answers } from './ClubPost';
 
 export function Shared({ code }: { code: string }) {
   const toast = useToast();
+  const access = useAccess();
   const [h, setH] = useState<HandData | null | undefined>(undefined);
   /** Question en cours ; au-delà de la dernière, toute la main est montrée. */
   const [step, setStep] = useState(0);
@@ -62,12 +64,14 @@ export function Shared({ code }: { code: string }) {
         </div>
       </div>
       <Replayer hand={h} limit={q?.index} startAt={q ? 'end' : 'start'} footer={footer} />
-      <button className="btn block" onClick={() => {
+      {access !== 'member' ? (
+        <p className="muted center-text">Le Carnet de mains est réservé aux adhérents du club. <a href="#/compte">Connecte-toi</a> pour ajouter cette main à ton carnet, ou <a href="/rejoindre/">rejoins le club</a>.</p>
+      ) : <button className="btn block" onClick={() => {
         const id = newId();
         if (!saveHand({ ...h, id, updated: Date.now(), note: '' })) { toast(FULL_MESSAGE, 'error'); return; }
         toast('Main ajoutée à ton carnet');
         go(`#/main/${id}`);
-      }}><Icon name="plus" />Ajouter à mon carnet</button>
+      }}><Icon name="plus" />Ajouter à mon carnet</button>}
     </div>
   );
 }

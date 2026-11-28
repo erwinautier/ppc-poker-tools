@@ -6,7 +6,7 @@ import { TERMS, altOf, termsOfLesson } from '../content/lexique';
 import { labelForId } from '../content/labels';
 import { PHASE_LABEL, getStore, isValidated, lessonProgress, resetAll, setLastParcours, setName, useStore } from '../lib/progress';
 import { go } from '../lib/router';
-import { signIn, signOut, useUser, messageOf } from '../lib/account';
+import { signIn, signOut, useAccess, useUser, messageOf } from '../lib/account';
 import { flushCloud, retryCloud, useCloud } from '../lib/cloud';
 import { NIVEAUX } from '../content/reglement';
 import { ReglementCard, downloadMemo, memoUnlocked } from './Reglement';
@@ -31,8 +31,12 @@ export function Header({ title, sub }: { title: string; sub: string }) {
 
 // ── Accueil de l'Académie : choix du parcours ─────────────────────────────
 
+/** Le parcours Exploration est réservé aux adhérents (compte validé par le club). */
+export const membersOnly = (id: ParcoursId) => id === 'exploration';
+
 export function Academie() {
   const store = useStore();
+  const access = useAccess();
   return (
     <div className="stack">
       <Header title="Académie PPC" sub="Les cours interactifs du club" />
@@ -42,13 +46,14 @@ export function Academie() {
         const validated = def.core.filter(l => isValidated(store.lessons[l.id])).length;
         const started = def.lessons.some(l => store.lessons[l.id]?.defiDone);
         const next = def.core.find(l => !isValidated(store.lessons[l.id]));
-        const cta = !started ? 'Commencer' : next ? `Reprendre · leçon ${lessonLabel(next)} : ${next.title}` : 'Parcours terminé · revoir';
+        const locked = membersOnly(id) && access !== 'member' && access !== 'checking';
+        const cta = locked ? 'Réservé aux adhérents du club' : !started ? 'Commencer' : next ? `Reprendre · leçon ${lessonLabel(next)} : ${next.title}` : 'Parcours terminé · revoir';
         return (
-          <button key={id} className="card parcours-card" onClick={() => { setLastParcours(id); go({ name: 'parcours', p: id }); }}>
+          <button key={id} className={`card parcours-card${locked ? ' locked' : ''}`} onClick={() => { if (!locked) setLastParcours(id); go({ name: 'parcours', p: id }); }}>
             <div className="row">
               <span className="pc-ico" aria-hidden="true">{def.icon}</span>
               <div className="grow">
-                <div className="row between"><strong className="pc-title">{def.title}</strong><span className="pill">{def.level}</span></div>
+                <div className="row between"><strong className="pc-title">{def.title}</strong><span className="pill">{locked ? '🔒 Adhérents' : def.level}</span></div>
                 <div className="muted small">{def.lessons.length} leçons · {def.modules.length} modules</div>
               </div>
             </div>
@@ -170,6 +175,40 @@ function ParcoursView({ def }: { def: ParcoursDef }) {
 
 // ── Compte : sauvegarder sa progression ───────────────────────────────────
 
+const Padlock = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
+const RESERVED = {
+  exploration: { title: 'Exploration', name: 'l’Exploration', what: 'L’Exploration (vocabulaire en VO, chiffres clés, ranges, sizing) est réservée' },
+  reglement: { title: 'Connaître le règlement', name: 'le parcours règlement', what: '« Connaître le règlement » (le règlement des tournois en situations) est réservé' },
+};
+
+/** À la place d'un parcours (ou d'une leçon, d'une série) réservé aux adhérents. */
+export function MembersOnly({ what = 'exploration' }: { what?: keyof typeof RESERVED }) {
+  const access = useAccess();
+  const r = RESERVED[what];
+  if (access === 'checking') return <p className="muted center">Vérification de ton compte…</p>;
+  const pending = access === 'pending' || access === 'refused';
+  return (
+    <div className="stack">
+      <Header title={r.title} sub="Parcours réservé aux adhérents" />
+      <div className="card stack center" style={{ alignItems: 'center' }}>
+        <span className="pc-lock static" aria-hidden="true"><Padlock /></span>
+        <h3>Réservé aux adhérents du club</h3>
+        <p className="muted">{pending
+          ? access === 'refused' ? 'Ton compte n’est pas validé par le club. Pour toute question, écris au bureau.' : `Ton compte attend la validation du bureau : ${r.name} s’ouvrira dès qu’il sera validé.`
+          : access === 'unknown' ? 'Impossible de vérifier ton compte pour l’instant. Réessaie dans un moment.'
+          : `${r.what} aux adhérents du Penthièvre Poker Club. Connecte-toi avec ton compte du club.`}</p>
+      </div>
+      {!pending && access !== 'unknown' && <AccountBox start />}
+      <p className="muted center small">Pas encore adhérent ? <a href="/rejoindre/">Rejoindre le club</a> · L’Initiation reste ouverte à tous : <a href="#/" onClick={e => { e.preventDefault(); go({ name: 'academie' }); }}>retour à l’Académie</a></p>
+    </div>
+  );
+}
+
 /** Une ligne en bas d'un parcours : où est gardée la progression. */
 export function SavedLine() {
   const user = useUser();
@@ -180,10 +219,10 @@ export function SavedLine() {
 }
 
 /** Accueil de l'Académie : se connecter pour sauvegarder, ou voir où en est la sauvegarde. */
-function AccountBox() {
+function AccountBox({ start = false }: { start?: boolean }) {
   const user = useUser();
   const c = useCloud();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(start);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -272,9 +311,12 @@ type LexFilter = 'tous' | ParcoursId;
 
 export function Lexique() {
   const store = useStore();
+  const access = useAccess();
+  const open = access === 'member' || access === 'checking';   // sinon : Initiation seulement
   const [q, setQ] = useState('');
   const [all, setAll] = useState(false);
-  const [which, setWhich] = useState<LexFilter>(() => (store.lastParcours === 'exploration' ? 'exploration' : 'tous'));
+  const [chosen, setWhich] = useState<LexFilter>(() => (store.lastParcours === 'exploration' ? 'exploration' : 'tous'));
+  const which: LexFilter = open ? chosen : 'initiation';
   const unlocked = (lesson: number) => !!store.lessons[lesson]?.bilanSeen;
   const inParcours = (lesson: number) => which === 'tous' || (which === 'exploration' ? lesson > 100 : lesson <= 100);
   const scope = TERMS.filter(t => inParcours(t.lesson));
@@ -288,13 +330,13 @@ export function Lexique() {
   return (
     <div className="stack">
       <Header title="Lexique" sub={`${nUnlocked} mot${nUnlocked > 1 ? 's' : ''} découvert${nUnlocked > 1 ? 's' : ''} sur ${scope.length}`} />
-      <div className="seg three" role="tablist" aria-label="Filtrer par parcours">
+      {open && <div className="seg three" role="tablist" aria-label="Filtrer par parcours">
         {(['tous', 'initiation', 'exploration'] as LexFilter[]).map(f => (
           <button key={f} role="tab" aria-selected={which === f} className={which === f ? 'on' : ''} onClick={() => setWhich(f)}>
             {f === 'tous' ? 'Tous' : PARCOURS[f].title}
           </button>
         ))}
-      </div>
+      </div>}
       <input className="search" placeholder="Chercher un mot (français ou anglais)" value={q} onChange={e => setQ(e.target.value)} aria-label="Chercher dans le lexique" />
       <div className="row">
         <button className={`btn sm ${!all ? 'primary' : ''}`} onClick={() => setAll(false)}>Mes mots ({nUnlocked})</button>

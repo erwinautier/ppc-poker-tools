@@ -1,6 +1,7 @@
 /** Compte connecté (session partagée avec la suite) et contexte du tournoi tenu à jour. */
-import { useEffect, useState } from 'react';
-import { club, type User } from './club';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { getAccess, rememberAccess, subscribeAccess, type Access } from '../../../shared/ppc-acces.js';
+import { club, isDemo, type User } from './club';
 import { clubLevel } from './levels';
 import { getCarnet, setCtx, useCarnet } from './store';
 
@@ -24,6 +25,29 @@ export function useUser(): User | null | undefined {
     return () => { subs.delete(setU); };
   }, []);
   return u;
+}
+
+/**
+ * Adhérent ou non (compte validé par le club) : le Carnet est réservé aux adhérents, sauf la
+ * connexion et les mains partagées par lien. En démo, c'est le rôle choisi qui compte.
+ */
+export function useAccess(): Access {
+  const user = useUser();
+  const shared = useSyncExternalStore(subscribeAccess, getAccess);
+  const [demoStatus, setDemoStatus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let stop = false;
+    club.status().then(s => {
+      if (stop) return;
+      if (isDemo) setDemoStatus(s); else rememberAccess(user.id, s);
+    }).catch(() => undefined);
+    return () => { stop = true; };
+  }, [user]);
+  if (user === undefined) return 'checking';
+  if (!user) return 'visitor';
+  if (isDemo) return demoStatus === null ? 'checking' : demoStatus === 'ok' ? 'member' : demoStatus === 'refused' ? 'refused' : 'pending';
+  return shared === 'visitor' ? 'checking' : shared;
 }
 
 /**

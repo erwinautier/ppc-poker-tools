@@ -4,6 +4,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { NIVEAUX, ROPTA_VERSION, SERIES, type Serie, articleLabel, niveauOf, seriesOf } from '../content/reglement';
+import { useAccess } from '../lib/account';
 import { type ItemResult, PASS_THRESHOLD, type Store, getStore, isValidated, lessonProgress, setName, updateLesson, useStore } from '../lib/progress';
 import { go } from '../lib/router';
 import { PokerTable } from './PokerTable';
@@ -37,16 +38,19 @@ function shuffle<T>(a: T[]): T[] {
 
 export function ReglementCard() {
   const store = useStore();
+  const access = useAccess();
+  // Réservé aux adhérents, comme l'Exploration.
+  const locked = access !== 'member' && access !== 'checking';
   const validated = SERIES.filter(s => isValidated(store.lessons[s.id])).length;
   const started = SERIES.some(s => played(store, s));
   const next = SERIES.find(s => !isValidated(store.lessons[s.id]));
-  const cta = !started ? 'Commencer' : next ? `Reprendre · série ${next.code} : ${next.title}` : 'Parcours terminé · revoir';
+  const cta = locked ? 'Réservé aux adhérents du club' : !started ? 'Commencer' : next ? `Reprendre · série ${next.code} : ${next.title}` : 'Parcours terminé · revoir';
   return (
-    <button className="card parcours-card" onClick={() => go({ name: 'reglement' })}>
+    <button className={`card parcours-card${locked ? ' locked' : ''}`} onClick={() => go({ name: 'reglement' })}>
       <div className="row">
         <span className="pc-ico" aria-hidden="true">⚖️</span>
         <div className="grow">
-          <div className="row between"><strong className="pc-title">Connaître le règlement</strong><span className="pill">Tous niveaux</span></div>
+          <div className="row between"><strong className="pc-title">Connaître le règlement</strong><span className="pill">{locked ? '🔒 Adhérents' : 'Tous niveaux'}</span></div>
           <div className="muted small">{N_QUESTIONS} situations · {SERIES.length} séries · {NIVEAUX.length} niveaux</div>
         </div>
       </div>

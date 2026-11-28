@@ -57,10 +57,10 @@ cpSync(resolve(ROOT, 'club-manager',    'dist'), resolve(ROOT, 'dist', 'club'), 
 cpSync(resolve(ROOT, 'carnet',          'dist'), resolve(ROOT, 'dist', 'carnet'),     { recursive: true });
 cpSync(resolve(ROOT, 'hub'), resolve(ROOT, 'dist'), { recursive: true });
 
-// 5. DA commune : l'accueil (page sans build) lit ces deux fichiers tels quels ;
+// 5. DA commune et accès adhérents : l'accueil (page sans build) lit ces fichiers tels quels ;
 //    les apps, elles, les intègrent à leur propre build.
 mkdirSync(resolve(ROOT, 'dist', 'shared'), { recursive: true });
-for (const f of ['ppc-da.css', 'ppc-da.js']) {
+for (const f of ['ppc-da.css', 'ppc-da.js', 'ppc-acces.js']) {
   cpSync(resolve(ROOT, 'shared', f), resolve(ROOT, 'dist', 'shared', f));
 }
 
