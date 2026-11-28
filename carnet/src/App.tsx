@@ -1,8 +1,10 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { mountLock, type Access } from '../../shared/ppc-acces.js';
 import { Icon, UiProvider, useConfirm, type IconName } from './components/ui';
 import { club, isDemo } from './lib/club';
 import type { DemoClub, DemoRole } from './lib/demoClub';
 import { useRoute } from './lib/router';
+import { useAccess } from './lib/session';
 import { logoFile, getDA, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
 import { Account } from './pages/Account';
 import { ClubFeed } from './pages/ClubFeed';
@@ -13,9 +15,21 @@ import { HandPage } from './pages/HandPage';
 import { Home } from './pages/Home';
 import { Shared } from './pages/Shared';
 
+/** Cadenas commun à la suite (shared/ppc-acces.js), dans la page du Carnet. */
+function MembersOnly({ level }: { level: Access }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (ref.current) mountLock(ref.current, 'Le Carnet de mains', { level, inline: true }); }, [level]);
+  return <div ref={ref} />;
+}
+
 function Page() {
   const { parts } = useRoute();
+  const access = useAccess();
   const [a, b, c] = parts;
+  // Sans compte validé : seules la connexion et une main partagée par lien restent ouvertes.
+  if (access !== 'member' && a !== 'compte' && !(a === 'voir' && b)) {
+    return access === 'checking' ? <p className="muted center-text">Vérification de ton compte…</p> : <MembersOnly level={access} />;
+  }
   if (a === 'noter') return <Express key={b ?? 'new'} id={b} />;
   if (a === 'main' && b && c === 'deroule') return <Entry key={b} id={b} />;
   if (a === 'main' && b) return <HandPage id={b} />;
@@ -30,7 +44,11 @@ function Nav() {
   const { parts } = useRoute();
   const da = useSyncExternalStore(subscribeDA, getDA);
   const s = parts[0] ?? '';
-  const items: { href: string; label: string; icon: IconName; on: boolean }[] = [
+  const access = useAccess();
+  const items: { href: string; label: string; icon: IconName; on: boolean }[] = access !== 'member' ? [
+    // Sans compte validé : le Carnet est sous cadenas, il ne reste que la connexion.
+    { href: '#/compte', label: 'Compte', icon: 'user', on: s === 'compte' },
+  ] : [
     { href: '#/', label: 'Carnet', icon: 'book', on: s === '' || s === 'main' || s === 'voir' },
     { href: '#/noter', label: 'Noter', icon: 'pen', on: s === 'noter' },
     { href: '#/club', label: 'Club', icon: 'vote', on: s === 'club' },

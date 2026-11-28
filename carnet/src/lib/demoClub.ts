@@ -178,6 +178,7 @@ export function demoClub(): DemoClub {
       find(id).hidden = hidden;
       save();
     },
+    async status() { return member() ? 'ok' : state.role === 'anon' ? 'none' : 'pending'; },
     // En démo, le carnet n'est sauvegardé nulle part (sync.ts ne s'y lance pas).
     async backupLoad() { return []; },
     async backupPut() { /* rien n'est envoyé */ },

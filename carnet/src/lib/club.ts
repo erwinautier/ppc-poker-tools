@@ -50,6 +50,8 @@ export interface ClubApi {
   vote(id: string, step: number, choice: number, reasons: number[]): Promise<void>;
   remove(id: string): Promise<void>;
   hide(id: string, hidden: boolean): Promise<void>;
+  /** État du compte connecté : ok (validé), pending, refused, none (voir script 002). */
+  status(): Promise<string>;
   /** Sauvegarde du carnet dans le compte (script 009). */
   backupLoad(): Promise<Hand[]>;
   backupPut(h: Hand): Promise<void>;
@@ -175,6 +177,9 @@ function cloudClub(): ClubApi {
     },
     async hide(id, hidden) {
       await rpc('carnet_hide', { p_hand: id, p_hidden: hidden });
+    },
+    async status() {
+      return rpc<string>('club_account_status');
     },
     async backupLoad() {
       const { data, error } = await sb().from('carnet_backup').select('id,hand,updated');

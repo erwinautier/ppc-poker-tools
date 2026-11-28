@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Field, Icon, useAction, useConfirm } from '../components/ui';
 import { club } from '../lib/club';
-import { useUser } from '../lib/session';
+import { useAccess, useUser } from '../lib/session';
 import { MAX_HANDS, counted, useCarnet } from '../lib/store';
 import { flushBackup, retryBackup, unsaved, useBackup } from '../lib/sync';
 
@@ -24,6 +24,7 @@ export function Account() {
         <section className="card stack sm">
           <p>Connecté avec <b>{user.email}</b>.</p>
           <p className="muted">C'est le même compte que dans Le Club, l'Académie, le Range Editor et le Trainer.</p>
+          <AccessNote />
           <button className="btn" disabled={busy} onClick={async () => {
             if (!(await confirm({ title: 'Se déconnecter ?', text: 'Les mains sauvegardées quittent cet appareil. Elles restent dans ton compte et reviennent à ta prochaine connexion.', ok: 'Se déconnecter' }))) return;
             await run(async () => { await flushBackup(); await club.signOut(); }, 'Déconnecté');
@@ -40,6 +41,14 @@ export function Account() {
       <MyHands signedIn={!!user} />
     </div>
   );
+}
+
+/** Compte connecté mais pas (encore) validé : le Carnet reste sous cadenas. */
+function AccessNote() {
+  const access = useAccess();
+  if (access === 'pending') return <p className="danger-text">Ton compte attend la validation du bureau : le Carnet s'ouvrira dès qu'il sera validé.</p>;
+  if (access === 'refused') return <p className="danger-text">Ton compte n'est pas validé par le club : le Carnet est réservé aux adhérents.</p>;
+  return null;
 }
 
 function MyHands({ signedIn }: { signedIn: boolean }) {
