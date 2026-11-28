@@ -13,12 +13,19 @@ export type Route =
   | { name: 'parcours'; p?: ParcoursId }
   | { name: 'lexique' }
   | { name: 'fiches' }
-  | { name: 'lecon'; id: number; phase?: Phase };
+  | { name: 'lecon'; id: number; phase?: Phase }
+  /** Parcours « Connaître le règlement » : la liste des séries, puis une série (201 à 212). */
+  | { name: 'reglement' }
+  | { name: 'serie'; id: number };
 
 export function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'exploration') return { name: 'parcours', p: 'exploration' };
   if (parts[0] === 'initiation') return { name: 'parcours', p: 'initiation' };
+  if (parts[0] === 'reglement') {
+    const id = Number(parts[1]);
+    return parts[1] && Number.isFinite(id) ? { name: 'serie', id } : { name: 'reglement' };
+  }
   if (parts[0] === 'lexique') return { name: 'lexique' };
   if (parts[0] === 'fiches') return { name: 'fiches' };
   if (parts[0] === 'lecon' && parts[1]) {
@@ -36,6 +43,8 @@ export function href(r: Route): string {
     case 'lexique': return '#/lexique';
     case 'fiches': return '#/fiches';
     case 'lecon': return `#/lecon/${r.id}${r.phase ? '/' + r.phase : ''}`;
+    case 'reglement': return '#/reglement';
+    case 'serie': return `#/reglement/${r.id}`;
   }
 }
 

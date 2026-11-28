@@ -8,6 +8,8 @@ import { PHASE_LABEL, getStore, isValidated, lessonProgress, resetAll, setLastPa
 import { go } from '../lib/router';
 import { signIn, signOut, useUser, messageOf } from '../lib/account';
 import { flushCloud, retryCloud, useCloud } from '../lib/cloud';
+import { NIVEAUX } from '../content/reglement';
+import { ReglementCard, downloadMemo, memoUnlocked } from './Reglement';
 const pdf = () => import('../lib/pdf');
 
 const BASE = import.meta.env.BASE_URL;
@@ -61,6 +63,7 @@ export function Academie() {
           </button>
         );
       })}
+      <ReglementCard />
 
       {/* Seul accès interne à la page publique « Rejoindre le club » (rejoindre/), volontairement discret. */}
       <p className="muted center small">Envie de jouer en vrai ? <a href="/rejoindre/">Rejoindre le club</a></p>
@@ -168,7 +171,7 @@ function ParcoursView({ def }: { def: ParcoursDef }) {
 // ── Compte : sauvegarder sa progression ───────────────────────────────────
 
 /** Une ligne en bas d'un parcours : où est gardée la progression. */
-function SavedLine() {
+export function SavedLine() {
   const user = useUser();
   const c = useCloud();
   if (user === undefined) return null;
@@ -323,13 +326,14 @@ export function Lexique() {
 export function Fiches() {
   const store = useStore();
   const [busy, setBusy] = useState<number | string | null>(null);
-  const total = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.length, 0);
-  const nAvail = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.filter(l => store.lessons[l.id]?.bilanSeen).length, 0);
+  const memos = NIVEAUX.filter(n => memoUnlocked(store, n.id));
+  const total = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.length, 0) + NIVEAUX.length;
+  const nAvail = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.filter(l => store.lessons[l.id]?.bilanSeen).length, 0) + memos.length;
   const item = (l: Lesson) => ({ lesson: l, moduleTitle: moduleOf(l).title, terms: termsOfLesson(l.id) });
   return (
     <div className="stack">
       <Header title="Mes fiches" sub={`${nAvail} fiche${nAvail > 1 ? 's' : ''} disponible${nAvail > 1 ? 's' : ''} sur ${total}`} />
-      <p className="muted small">Une fiche se débloque dès que tu as vu le bilan de sa leçon.</p>
+      <p className="muted small">Une fiche se débloque dès que tu as vu le bilan de sa leçon. Pour le règlement, le mémo d’un niveau se débloque quand ses trois séries ont été jouées.</p>
       {ORDER.map(id => {
         const def = PARCOURS[id];
         const avail = def.lessons.filter(l => store.lessons[l.id]?.bilanSeen);
@@ -362,6 +366,26 @@ export function Fiches() {
           </div>
         );
       })}
+      <div className="stack" style={{ gap: 8 }}>
+        <h2 style={{ marginTop: 8 }}>Connaître le règlement</h2>
+        <div className="module">
+          {NIVEAUX.map(n => {
+            const ok = memoUnlocked(store, n.id);
+            return (
+              <div key={n.id} className="lesson-row" style={{ cursor: 'default', opacity: ok ? 1 : 0.5 }}>
+                <span className="num">{n.id}</span>
+                <div className="grow">
+                  <div className="title">Mémo du niveau {n.id} · {n.title}</div>
+                  <div className="obj">{ok ? 'Toutes les règles du niveau, avec leurs articles' : 'Disponible quand les trois séries du niveau ont été jouées'}</div>
+                </div>
+                {ok
+                  ? <button className="btn sm" disabled={busy !== null} onClick={async () => { setBusy(`memo-${n.id}`); try { await downloadMemo(n.id); } finally { setBusy(null); } }}>{busy === `memo-${n.id}` ? '…' : '⬇ PDF'}</button>
+                  : <button className="btn sm ghost" onClick={() => go({ name: 'reglement' })}>Ouvrir</button>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
