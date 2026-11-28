@@ -3,8 +3,9 @@
  * même projet, même session). Il ne sert ici qu'à sauvegarder la progression
  * (script club-manager/supabase/009_sauvegarde_compte.sql).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getAccess, rememberAccess, subscribeAccess, type Access } from '../../../shared/ppc-acces.js';
 
 export interface User { id: string; email: string }
 
@@ -66,6 +67,30 @@ export function useUser(): User | null | undefined {
   const [u, setU] = useState<User | null | undefined>(known);
   useEffect(() => onUser(setU), []);
   return u;
+}
+
+// ── Adhérent ou non : le parcours Exploration est réservé aux comptes validés ─
+
+let asked: string | null = null;
+/** Demande au serveur si le compte est validé (une fois par compte et par chargement). */
+function askStatus(u: User) {
+  if (asked === u.id) return;
+  asked = u.id;
+  void (async () => {
+    const { data, error } = await sb().rpc('club_account_status');
+    if (!error && typeof data === 'string') rememberAccess(u.id, data);
+    else asked = null;
+  })();
+}
+
+/** member, pending, refused, visitor… (voir shared/ppc-acces.js). */
+export function useAccess(): Access {
+  const user = useUser();
+  const level = useSyncExternalStore(subscribeAccess, getAccess);
+  useEffect(() => { if (user) askStatus(user); }, [user]);
+  if (user === undefined) return 'checking';
+  if (!user) return 'visitor';
+  return level === 'visitor' ? 'checking' : level;
 }
 
 export async function signIn(email: string, password: string) {

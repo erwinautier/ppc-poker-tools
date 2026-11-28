@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { getDA, logoFile, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
+import { mountLock, rememberAccess, takeReturn, type Access } from '../../shared/ppc-acces.js';
 import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
 import { BarReminder } from './components/BarReminder';
@@ -42,6 +43,16 @@ function Shell() {
 
   useEffect(() => { document.title = 'Championnats et tournois · PPC'; }, [a, b]);
 
+  // Le reste de la suite apprend d'ici si le compte est validé ; un adhérent qui vient de se
+  // connecter retourne à la page qui l'avait envoyé ici (outil sous cadenas).
+  const { ready, user, account } = club;
+  useEffect(() => {
+    if (isDemo || !ready || !user || !account) return;
+    rememberAccess(user.id, account);
+    const back = takeReturn();
+    if (back && account === 'ok' && back !== location.href) location.replace(back);
+  }, [ready, user, account]);
+
   if (!club.ready) return <Loading />;
   if (!club.installed) return <NotInstalledPage />;
   if (a === 't' && b && c === 'horloge') return <ClockScreen key={b} id={b} />;
@@ -58,6 +69,9 @@ function Shell() {
   );
 
   function page() {
+    // Sans compte validé : seules la connexion et la page d'un tournoi (liens de « Rejoindre »)
+    // restent ouvertes ; l'horloge grand écran et la tablette du comptoir passent plus haut.
+    if (club.account !== 'ok' && a !== 'compte' && !(a === 't' && b && c !== 'modifier')) return <MembersOnly />;
     const staffOnly = (node: React.ReactNode) => club.isStaff ? node : <Forbidden />;
     const adminOnly = (node: React.ReactNode) => club.isAdmin ? node : <Forbidden who="administrateurs" />;
     switch (a) {
@@ -78,6 +92,15 @@ function Shell() {
   }
 }
 
+/** Cadenas commun à la suite (shared/ppc-acces.js), dans la page du Club. */
+function MembersOnly() {
+  const { user, account } = useClub();
+  const ref = useRef<HTMLDivElement>(null);
+  const level: Access = !user ? 'visitor' : account === 'pending' || account === 'refused' ? account : 'unknown';
+  useEffect(() => { if (ref.current) mountLock(ref.current, 'Le Club', { level, inline: true }); }, [level]);
+  return <div ref={ref} />;
+}
+
 function Forbidden({ who = 'gestionnaires' }: { who?: string }) {
   return (
     <div className="empty">
@@ -95,7 +118,11 @@ function TopBar({ section }: { section: string }) {
   const { data: d } = useBar();
   const showBar = !!d && !!me;
   const barCount = d?.validate ? d.team?.pending.length ?? 0 : 0;
-  const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; desktop?: boolean }[] = [
+  const member = useClub().account === 'ok';
+  const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; desktop?: boolean }[] = !member ? [
+    // Sans compte validé : le Club est sous cadenas, il ne reste que la connexion.
+    { href: '#/compte', label: user ? 'Mon compte' : 'Connexion', short: user ? 'Compte' : 'Connexion', icon: 'user', on: section === 'compte' },
+  ] : [
     { href: '#/', label: 'Accueil', icon: 'home', on: section === '' },
     { href: '#/tournois', label: 'Tournois', icon: 'calendar', on: section === 'tournois' || section === 't' },
     { href: '#/championnats', label: 'Championnats', short: 'Classement', icon: 'trophy', on: section === 'championnats' || section === 'c' },
