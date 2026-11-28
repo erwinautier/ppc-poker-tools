@@ -41,8 +41,9 @@ export function PokerTable({ spec, onSeat, placed, seatState }: Props) {
   for (let i = 0; i < n; i++) {
     const [x, y] = seatXY(i, n);
     const tokens: string[] = [];
+    // Le bouton (donneur) est toujours visible quand la table en a un ; les blindes, seulement sur demande.
+    if (button !== undefined && i === button) tokens.push('BTN');
     if (button !== undefined && showBlinds) {
-      if (i === button) tokens.push('BTN');
       if (i === sbSeat(button, n)) tokens.push('SB');
       if (i === bbSeat(button, n)) tokens.push('BB');
     }

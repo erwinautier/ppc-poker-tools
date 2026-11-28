@@ -223,10 +223,10 @@ const POST_ORDER = ['SB', 'BB', 'UTG', 'UTG+1', 'MP', 'HJ', 'CO', 'BTN'];
 
 function seatPosItem(id: string): SeatItem {
   const b = randInt(0, 7);
-  const pos = pick(positionNames(8));
+  const pos = pick(positionNames(8).filter(p => p !== 'BTN'));
   return {
     kind: 'seats', id,
-    prompt: <>Le bouton est indiqué. Touche le siège <strong>{pos}</strong>.</>,
+    prompt: <>Le bouton (BTN, le donneur) est indiqué sur la table. Touche le siège <strong>{pos}</strong>.</>,
     table: { n: 8, button: b, labels: Array(8).fill('Joueur') },
     tokens: [pos], solution: [seatOfPosition(pos, b, 8)],
     feedback: `Depuis le bouton, dans le sens horaire : BTN, SB, BB, UTG, UTG+1, MP, HJ, CO.`,

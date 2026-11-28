@@ -75,7 +75,8 @@ export const INIT_TERMS: Term[] = [
   { key: 'relancer', term: 'Relancer', en: 'raise', def: 'Augmenter le montant de la mise en cours.', lesson: 8, theme: 'Les actions' },
   { key: 'coucher', term: 'Se coucher', en: 'fold', def: 'Abandonner ses cartes et renoncer au pot.', lesson: 8, theme: 'Les actions' },
   { key: 'allin', term: 'Faire tapis', en: 'all-in', def: 'Miser tous ses jetons.', lesson: 8, theme: 'Les actions' },
-  { key: 'minraise', term: 'Relance minimale', en: 'min-raise', def: 'Une relance doit augmenter la mise d’au moins l’écart de la mise ou relance précédente.', lesson: 8, theme: 'Les actions' },
+  { key: 'surrelancer', term: 'Sur-relancer', en: 're-raise', def: 'Relancer à nouveau après une relance, dans le même tour d’enchères.', lesson: 8, theme: 'Les actions' },
+  { key: 'minraise', term: 'Relance minimale', en: 'min-raise', def: 'Une relance (ou sur-relance) doit ajouter au moins autant que la dernière augmentation : la mise elle-même, ou l’écart entre la dernière relance et ce qu’elle a relancé.', lesson: 8, theme: 'Les actions' },
   // Leçon 9
   { key: 'potannexe', term: 'Pot annexe', en: 'side pot', def: 'Pot séparé, formé des mises qu’un joueur à tapis ne peut pas couvrir. Il ne peut pas le gagner.', lesson: 9, theme: 'Le jeu' },
   { key: 'tapisbb', term: 'Tapis en BB', en: 'stack in big blinds', def: 'Taille d’un tapis exprimée en grosses blindes : tapis divisé par la grosse blinde.', lesson: 9, theme: 'Le jeu' },
