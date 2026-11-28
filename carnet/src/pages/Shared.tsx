@@ -6,7 +6,7 @@ import { STREETS } from '../lib/engine';
 import { heroLine, ctxText, type HandData } from '../lib/hand';
 import { go } from '../lib/router';
 import { decodeHand } from '../lib/share';
-import { newId, saveHand } from '../lib/store';
+import { FULL_MESSAGE, newId, saveHand } from '../lib/store';
 import { optionLabel, questionsOf, type Question } from '../lib/vote';
 import { Answers } from './ClubPost';
 
@@ -64,7 +64,7 @@ export function Shared({ code }: { code: string }) {
       <Replayer hand={h} limit={q?.index} startAt={q ? 'end' : 'start'} footer={footer} />
       <button className="btn block" onClick={() => {
         const id = newId();
-        saveHand({ ...h, id, updated: Date.now(), note: '' });
+        if (!saveHand({ ...h, id, updated: Date.now(), note: '' })) { toast(FULL_MESSAGE, 'error'); return; }
         toast('Main ajoutée à ton carnet');
         go(`#/main/${id}`);
       }}><Icon name="plus" />Ajouter à mon carnet</button>

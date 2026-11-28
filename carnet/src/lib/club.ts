@@ -5,7 +5,7 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { ClubTournament } from './levels';
-import { sanitize, type HandData } from './hand';
+import { readBackup, sanitize, type Hand, type HandData } from './hand';
 import { readOptions, type Results, type VoteOption } from './vote';
 import { demoClub } from './demoClub';
 
@@ -50,10 +50,16 @@ export interface ClubApi {
   vote(id: string, step: number, choice: number, reasons: number[]): Promise<void>;
   remove(id: string): Promise<void>;
   hide(id: string, hidden: boolean): Promise<void>;
+  /** Sauvegarde du carnet dans le compte (script 009). */
+  backupLoad(): Promise<Hand[]>;
+  backupPut(h: Hand): Promise<void>;
+  backupDelete(ids: string[]): Promise<void>;
 }
 
 /** Les scripts 005 et 007 ne sont pas encore exécutés. */
 export class NotInstalled extends Error {}
+/** La base refuse une main de plus : le carnet du compte est plein. */
+export class CarnetFull extends Error {}
 
 export function messageOf(e: unknown): string {
   if (e instanceof NotInstalled) return 'La base du club n\'est pas encore à jour : un administrateur doit exécuter les scripts du carnet (005_carnet.sql, puis 007_carnet_questions.sql).';
@@ -169,6 +175,25 @@ function cloudClub(): ClubApi {
     },
     async hide(id, hidden) {
       await rpc('carnet_hide', { p_hand: id, p_hidden: hidden });
+    },
+    async backupLoad() {
+      const { data, error } = await sb().from('carnet_backup').select('id,hand,updated');
+      check(error);
+      return (data ?? []).flatMap(r => { const h = readBackup(r.id, r.hand, r.updated); return h ? [h] : []; });
+    },
+    async backupPut(h) {
+      const { data } = await sb().auth.getSession();
+      const uid = data.session?.user.id;
+      if (!uid) throw new Error('Non connecté.');
+      const { synced: _, ...hand } = h;
+      const { error } = await sb().from('carnet_backup').upsert({ user_id: uid, id: h.id, hand, updated: h.updated });
+      if (error && /carnet_plein/.test(error.message)) throw new CarnetFull(error.message);
+      check(error);
+    },
+    async backupDelete(ids) {
+      if (!ids.length) return;
+      const { error } = await sb().from('carnet_backup').delete().in('id', ids);
+      check(error);
     },
   };
 }

@@ -178,6 +178,10 @@ export function demoClub(): DemoClub {
       find(id).hidden = hidden;
       save();
     },
+    // En démo, le carnet n'est sauvegardé nulle part (sync.ts ne s'y lance pas).
+    async backupLoad() { return []; },
+    async backupPut() { /* rien n'est envoyé */ },
+    async backupDelete() { /* rien n'est envoyé */ },
     role: () => state.role,
     setRole(r) { state.role = r; save(); auth.forEach(cb => cb(me())); },
     reset() { state = seed(); save(); auth.forEach(cb => cb(me())); },
