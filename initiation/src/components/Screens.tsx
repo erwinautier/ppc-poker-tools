@@ -6,6 +6,8 @@ import { TERMS, altOf, termsOfLesson } from '../content/lexique';
 import { labelForId } from '../content/labels';
 import { PHASE_LABEL, getStore, isValidated, lessonProgress, resetAll, setLastParcours, setName, useStore } from '../lib/progress';
 import { go } from '../lib/router';
+import { signIn, signOut, useUser, messageOf } from '../lib/account';
+import { flushCloud, retryCloud, useCloud } from '../lib/cloud';
 const pdf = () => import('../lib/pdf');
 
 const BASE = import.meta.env.BASE_URL;
@@ -63,10 +65,8 @@ export function Academie() {
       {/* Seul accès interne à la page publique « Rejoindre le club » (rejoindre/), volontairement discret. */}
       <p className="muted center small">Envie de jouer en vrai ? <a href="/rejoindre/">Rejoindre le club</a></p>
 
-      <p className="muted center small">Ta progression est enregistrée sur cet appareil uniquement.</p>
-      <button className="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => {
-        if (confirm('Effacer toute ta progression (tous les parcours : défis, scores, fiches débloquées) sur cet appareil ? Cette action est définitive.')) resetAll();
-      }}>Remettre ma progression à zéro</button>
+      <AccountBox />
+      <ResetButton />
     </div>
   );
 }
@@ -160,8 +160,79 @@ function ParcoursView({ def }: { def: ParcoursDef }) {
         </button>
       )}
 
-      <p className="muted center small">Ta progression est enregistrée sur cet appareil uniquement.</p>
+      <SavedLine />
     </div>
+  );
+}
+
+// ── Compte : sauvegarder sa progression ───────────────────────────────────
+
+/** Une ligne en bas d'un parcours : où est gardée la progression. */
+function SavedLine() {
+  const user = useUser();
+  const c = useCloud();
+  if (user === undefined) return null;
+  if (!user) return <p className="muted center small">Ta progression est enregistrée sur cet appareil uniquement. <a href="#/" onClick={e => { e.preventDefault(); go({ name: 'academie' }); }}>Connecte-toi</a> pour la retrouver partout.</p>;
+  return <p className="muted center small">{c.status === 'error' || c.status === 'missing' ? 'Sauvegarde en attente : voir l’accueil de l’Académie.' : 'Progression sauvegardée dans ton compte.'}</p>;
+}
+
+/** Accueil de l'Académie : se connecter pour sauvegarder, ou voir où en est la sauvegarde. */
+function AccountBox() {
+  const user = useUser();
+  const c = useCloud();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (user === undefined) return null;
+  if (user) {
+    return (
+      <div className="card tight stack" style={{ gap: 8 }}>
+        <p className="small">Progression sauvegardée dans ton compte (<strong>{user.email}</strong>) : tu la retrouves sur tous tes appareils.</p>
+        {(c.status === 'error' || c.status === 'missing') && (
+          <div className="row wrap between">
+            <span className="small" style={{ color: 'var(--danger)' }}>Sauvegarde impossible pour l’instant. {c.message} Ta progression reste sur cet appareil en attendant.</span>
+            <button className="btn sm" onClick={retryCloud}>Réessayer</button>
+          </div>
+        )}
+        <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={async () => {
+          if (!confirm('Te déconnecter de cet appareil ? Ta progression le quitte, mais reste dans ton compte : elle revient à ta prochaine connexion.')) return;
+          setBusy(true);
+          try { await flushCloud(); await signOut(); } catch (e) { alert(messageOf(e)); } finally { setBusy(false); }
+        }}>Se déconnecter de cet appareil</button>
+      </div>
+    );
+  }
+  return (
+    <div className="card tight stack" style={{ gap: 8 }}>
+      <p className="muted small">Ta progression est enregistrée sur cet appareil uniquement.</p>
+      {!open ? (
+        <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>Tu as un compte du club ? Connecte-toi pour la sauvegarder</button>
+      ) : (
+        <form className="stack" style={{ gap: 8 }} onSubmit={async e => {
+          e.preventDefault();
+          setBusy(true); setError('');
+          try { await signIn(email.trim(), password); setPassword(''); } catch (err) { setError(messageOf(err)); } finally { setBusy(false); }
+        }}>
+          <input className="search" type="email" autoComplete="email" required placeholder="Adresse e-mail" aria-label="Adresse e-mail" value={email} onChange={e => setEmail(e.target.value)} />
+          <input className="search" type="password" autoComplete="current-password" required placeholder="Mot de passe" aria-label="Mot de passe" value={password} onChange={e => setPassword(e.target.value)} />
+          {error && <p className="small" style={{ color: 'var(--danger)' }}>{error}</p>}
+          <button className="btn primary" disabled={busy}>Se connecter</button>
+          <p className="muted small">Le même compte que dans Le Club et le Carnet. Ta progression actuelle y sera ajoutée. Pas de compte ou mot de passe oublié ? <a href="/club/#/compte">Le Club</a> s’en occupe.</p>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function ResetButton() {
+  const user = useUser();
+  return (
+    <button className="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => {
+      const where = user ? 'sur tous tes appareils (elle est aussi effacée de ton compte)' : 'sur cet appareil';
+      if (confirm(`Effacer toute ta progression (tous les parcours : défis, scores, fiches débloquées) ${where} ? Cette action est définitive.`)) resetAll();
+    }}>Remettre ma progression à zéro</button>
   );
 }
 

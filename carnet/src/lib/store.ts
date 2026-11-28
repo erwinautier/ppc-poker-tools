@@ -1,6 +1,7 @@
 /**
- * Le carnet vit sur le téléphone (localStorage) : aucun compte n'est nécessaire
- * pour noter, rejouer ou envoyer une main. Seule la publication au club passe par la base.
+ * Le carnet vit sur l'appareil (localStorage) : aucun compte n'est nécessaire pour noter,
+ * rejouer ou envoyer une main. Connecté, il est aussi sauvegardé dans le compte (sync.ts) ;
+ * la publication au club passe par la base, à part.
  */
 import { useSyncExternalStore } from 'react';
 import { positions, type Seat } from './engine';
@@ -8,12 +9,19 @@ import { upgrade, type Ctx, type Hand } from './hand';
 
 const KEY = 'ppc-carnet-v1';
 
+/** Mains au plus dans le carnet ; celles soumises au vote du club ne comptent pas (script 009). */
+export const MAX_HANDS = 30;
+
 export interface Carnet {
   hands: Hand[];
   /** Le tournoi en cours : repris pour chaque nouvelle main. */
   ctx: Ctx;
   /** Derniers tournois extérieurs, pour les retrouver d'un geste. */
   recent: Ctx[];
+  /** Le compte où sont sauvegardées les mains marquées « synced ». */
+  owner?: string;
+  /** Mains supprimées ici, à supprimer aussi du compte. */
+  gone?: string[];
 }
 
 export const DEFAULT_CTX: Ctx = {
@@ -25,7 +33,11 @@ function load(): Carnet {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Carnet> | null;
     if (raw && Array.isArray(raw.hands)) {
-      return { hands: raw.hands.map(h => upgrade(h)), ctx: raw.ctx ?? DEFAULT_CTX, recent: Array.isArray(raw.recent) ? raw.recent : [] };
+      return {
+        hands: raw.hands.map(h => upgrade(h)), ctx: raw.ctx ?? DEFAULT_CTX, recent: Array.isArray(raw.recent) ? raw.recent : [],
+        ...(typeof raw.owner === 'string' ? { owner: raw.owner } : {}),
+        gone: Array.isArray(raw.gone) ? raw.gone.filter((x): x is string => typeof x === 'string') : [],
+      };
     }
   } catch { /* stockage illisible ou bloqué : carnet vide */ }
   return { hands: [], ctx: DEFAULT_CTX, recent: [] };
@@ -46,22 +58,38 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', e => { if (e.key === KEY) { state = load(); emit(); } });
 }
 
+export function subscribeCarnet(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
 export function useCarnet(): Carnet {
-  return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => state);
+  return useSyncExternalStore(subscribeCarnet, () => state);
 }
 export const getCarnet = () => state;
 export const getHand = (id: string) => state.hands.find(h => h.id === id) ?? null;
 
-export function saveHand(h: Hand) {
-  const hand = { ...h, updated: Date.now() };
+/** Mains qui comptent dans la limite (pas celles soumises au vote du club). */
+export const counted = (hands: Hand[]) => hands.filter(h => !h.published).length;
+export const isFull = (c: Carnet = state) => counted(c.hands) >= MAX_HANDS;
+export const FULL_MESSAGE = `Ton carnet est plein (${MAX_HANDS} mains) : supprime une main pour en noter une autre.`;
+
+/** false : main nouvelle refusée, le carnet est plein. */
+export function saveHand(h: Hand): boolean {
+  const known = state.hands.some(x => x.id === h.id);
+  if (!known && !h.published && isFull()) return false;
+  // Une main qui revient (« Annuler » après suppression) repart comme nouvelle.
+  const hand: Hand = { ...h, updated: Date.now() };
+  if (!known) delete hand.synced;
   const others = state.hands.filter(x => x.id !== h.id);
-  write({ ...state, hands: [hand, ...others].sort((a, b) => b.date - a.date) });
+  write({ ...state, hands: [hand, ...others].sort((a, b) => b.date - a.date), gone: (state.gone ?? []).filter(x => x !== h.id) });
+  return true;
 }
 export function removeHand(id: string): Hand | null {
   const h = getHand(id);
-  write({ ...state, hands: state.hands.filter(x => x.id !== id) });
+  const gone = h?.synced != null ? [...(state.gone ?? []).filter(x => x !== id), id] : state.gone ?? [];
+  write({ ...state, hands: state.hands.filter(x => x.id !== id), gone });
   return h;
 }
+
+/** Réservé à la sauvegarde (sync.ts) : remplace l'état d'un coup. */
+export function applySync(f: (c: Carnet) => Carnet) { write(f(state)); }
 
 export function setCtx(ctx: Ctx) {
   const recent = ctx.kind === 'other' && ctx.name.trim()

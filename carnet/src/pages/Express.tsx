@@ -8,7 +8,18 @@ import { bbs } from '../lib/format';
 import { TAGS, ctxText, type Hand } from '../lib/hand';
 import { go } from '../lib/router';
 import { useLiveCtx } from '../lib/session';
-import { blankHand, getHand, lastStack, saveHand, setCtx, useCarnet } from '../lib/store';
+import { FULL_MESSAGE, MAX_HANDS, blankHand, getHand, isFull, lastStack, saveHand, setCtx, useCarnet } from '../lib/store';
+
+/** Plus de place : on le dit, et l'on montre où faire le tri. */
+export function CarnetFullCard() {
+  return (
+    <div className="card empty">
+      <b>Ton carnet est plein</b>
+      <span>Il garde {MAX_HANDS} mains au plus (celles soumises au vote du club ne comptent pas). Supprime une main dont tu n'as plus besoin pour en noter une autre.</span>
+      <a href="#/">Faire le tri dans mon carnet</a>
+    </div>
+  );
+}
 
 export function Express({ id }: { id?: string }) {
   useLiveCtx();
@@ -26,6 +37,7 @@ export function Express({ id }: { id?: string }) {
   const [editing, setEditing] = useState(false);
 
   if (id && !existing) return <div className="card empty"><b>Main introuvable</b><a href="#/">Retour au carnet</a></div>;
+  if (!existing && isFull(carnet)) return <CarnetFullCard />;
 
   const table = existing ? existing.seats.length : ctx.table;
   const posList = positions(table);
@@ -44,7 +56,7 @@ export function Express({ id }: { id?: string }) {
       h.seats[h.hero] = mine(stack);
     }
     h = { ...h, note: note.trim(), tags };
-    saveHand(h);
+    if (!saveHand(h)) { toast(FULL_MESSAGE, 'error'); return; }
     if (then === 'entry') { go(`#/main/${h.id}/deroule`); return; }
     toast(existing ? 'Note mise à jour' : 'Main notée', 'ok', existing ? undefined : { label: 'Compléter', run: () => go(`#/main/${h.id}/deroule`) });
     go(existing ? `#/main/${h.id}` : '#/');
@@ -78,7 +90,7 @@ export function Express({ id }: { id?: string }) {
             <AmountInput value={stack} min={1} onChange={setStack} label="Mon tapis" />
           </Field>
         )}
-        <Field label="Ce qui s'est passé" hint="La dictée du clavier marche ici. Cette note reste sur ton téléphone : elle n'est jamais partagée." wide={played}>
+        <Field label="Ce qui s'est passé" hint="La dictée du clavier marche ici. Cette note est privée : elle n'est jamais partagée ni soumise au vote." wide={played}>
           <textarea value={note} onChange={e => setNote(e.target.value)} maxLength={1000} rows={3}
             placeholder="UTG relance 1 500, je paie au bouton, BB paie. Flop K72, il mise 2 500…" />
         </Field>

@@ -19,6 +19,7 @@ h2 { font-size: 1rem; }
 .stack { display: grid; gap: 16px; min-width: 0; }
 .stack.sm { gap: 10px; }
 .center-text { text-align: center; }
+.backupline { text-align: center; font-size: .82rem; margin: -4px 0 0; }
 .note { background: var(--gold-bg); border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--border)); border-radius: 10px; padding: 10px 12px; font-size: .86rem; }
 .plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .notetext { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -43,10 +43,15 @@ export interface HandData {
 export interface Hand extends HandData {
   id: string;
   updated: number;
-  /** Note libre, privée : elle ne quitte jamais le téléphone. */
+  /**
+   * Note libre, privée : jamais partagée ni soumise au vote. Si l'on est connecté, elle est
+   * sauvegardée avec la main dans son propre compte (personne d'autre ne la voit).
+   */
   note: string;
   /** Identifiant de la main publiée au club. */
   published?: string;
+  /** Valeur de « updated » au dernier envoi dans le compte (absent : jamais sauvegardée). */
+  synced?: number;
 }
 
 export const TAGS = ['Hésitation', 'À revoir', 'Erreur ?', 'Bad beat', 'Cooler', 'Belle main'] as const;
@@ -229,6 +234,19 @@ export function sanitize(x: unknown): HandData | null {
   if (r.error) h.actions = h.actions.slice(0, r.error.index);
   h.decisions = decisionPoints(h, r).map(d => d.index);
   return h;
+}
+
+/** Une main lue dans la sauvegarde du compte : vérifiée comme une main reçue, plus ce qui est à soi. */
+export function readBackup(id: unknown, x: unknown, updated: unknown): Hand | null {
+  const data = sanitize(x);
+  const at = num(updated, 0, 9e15);
+  if (!data || typeof id !== 'string' || !id || id.length > 64 || at === null) return null;
+  const o = x as Record<string, unknown>;
+  const c = (o.ctx ?? {}) as Record<string, unknown>;
+  if (typeof c.tournamentId === 'string' && c.tournamentId) data.ctx.tournamentId = c.tournamentId.slice(0, 64);
+  if (c.manual === true) data.ctx.manual = true;
+  const published = typeof o.published === 'string' && o.published ? o.published.slice(0, 64) : undefined;
+  return { ...data, id, updated: at, synced: at, note: str(o.note, 4000), ...(published ? { published } : {}) };
 }
 
 /** La part partageable d'une main du carnet. */

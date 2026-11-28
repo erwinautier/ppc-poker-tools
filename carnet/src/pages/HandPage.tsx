@@ -62,7 +62,7 @@ export function HandPage({ id }: { id: string }) {
       )}
 
       <button className="btn ghost danger-text" onClick={async () => {
-        if (!(await confirm({ title: 'Supprimer cette main ?', text: h.published ? 'Elle reste au vote du club : retire-la d\'abord depuis l\'onglet Club si tu veux qu\'elle disparaisse aussi là-bas.' : 'Elle disparaît de ce téléphone.', ok: 'Supprimer', danger: true }))) return;
+        if (!(await confirm({ title: 'Supprimer cette main ?', text: h.published ? 'Elle reste au vote du club : retire-la d\'abord depuis l\'onglet Club si tu veux qu\'elle disparaisse aussi là-bas.' : (h.synced != null ? 'Elle disparaît de ton carnet, sur tous tes appareils.' : 'Elle disparaît de ton carnet.'), ok: 'Supprimer', danger: true }))) return;
         const gone = removeHand(h.id);
         go('#/');
         if (gone) toast('Main supprimée', 'ok', { label: 'Annuler', run: () => saveHand(gone) });
