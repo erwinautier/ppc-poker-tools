@@ -7,7 +7,7 @@ import type { BarApi } from './bar';
 import { createDemoBar } from './demoBar';
 import { DEMO_USERS, seedDemo, type DemoDb } from './demoData';
 import { cleanFaq, type FaqItem } from './joinPage';
-import { isLastAdmin, type Entry, type HuMatch, type Knockout, type Member, type Tournament } from './types';
+import { isLastAdmin, parisDay, seasonEnd, type Entry, type HuMatch, type Knockout, type Member, type Tournament } from './types';
 
 const KEY = 'ppc-club-demo-v5';
 const ROLE_KEY = 'ppc-club-demo-role';
@@ -308,7 +308,10 @@ export function createDemoApi(): DemoApi {
           if (db.club_members.some(m => m.user_id === a.p_user)) throw new Error('Ce compte est déjà rattaché à un adhérent.');
           const m = db.club_members.find(x => x.id === a.p_member);
           if (a.p_member && (!m || m.user_id)) throw new Error('Cette fiche est déjà rattachée à un compte.');
+          // Comme club_members_premium (012) : premium jusqu'à la fin de la saison, sauf statut plus long.
+          const end = seasonEnd(parisDay(Date.now()));
           const next: Member = { id: uid(), name: String(a.p_name ?? account.username), created_at: new Date().toISOString(), ...m, user_id: a.p_user, active: true, role: m && m.role !== 'member' ? m.role : a.p_role };
+          if (!next.premium_until || next.premium_until < end) next.premium_until = end;
           guardMember(m ?? null, next);
           if (m) Object.assign(m, next); else db.club_members.push(next);
           db.club_join_requests = db.club_join_requests.filter(x => x.user_id !== a.p_user);

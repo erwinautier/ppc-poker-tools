@@ -116,6 +116,9 @@ export interface Account {
   stdExtra?: number;
   /** Règle générale : ardoise permise aux non-premium. */
   creditStd?: boolean;
+  /** Statut premium de la personne connectée (012), et sa date de fin. */
+  premium?: boolean;
+  premiumUntil?: string | null;
   /** L'ardoise de la personne connectée est permise. */
   credit: boolean;
   /** Sa demande de remboursement en cours. */
@@ -123,6 +126,8 @@ export interface Account {
   team: {
     /** Ardoise fermée, par un choix pour la fiche (by, at) ou par la règle générale (nuls). */
     closed: { member_id: string; by: string | null; at: string | null }[];
+    /** Les adhérents actifs sans statut premium (012). */
+    nonPremium?: string[];
     /** Les choix faits au cas par cas (011). */
     overrides?: { member_id: string; allowed: boolean; by: string | null; at: string }[];
     /** Les QR codes de paiement en service (011). */

@@ -146,6 +146,10 @@ const SCENARIO: Step[] = [
   ['Dir', 'take', 'Papier', 'cafe'],
   ['Dir', 'take', 'Papier', 'cafe', true],
   ['Alice', 'take', 'Alice', 'cafe', true],
+  // 012 : le statut premium, pas le compte. Alice le perd : prix non premium, règle des non-premium.
+  ['Admin', 'expire', 'Alice'],
+  ['Alice', 'take', 'Alice', 'cafe'],
+  ['Alice', 'take', 'Alice', 'cafe', true],
 ];
 
 async function playDemo(): Promise<unknown[]> {
@@ -156,6 +160,7 @@ async function playDemo(): Promise<unknown[]> {
     const run: Record<string, () => Promise<unknown>> = {
       setAccount: () => bar.setAccount(a[0] as { prepaid?: boolean; alcoholCash?: boolean }),
       setTarifs: () => bar.setTarifs(a[0] as { dual?: boolean; extra?: number; creditStd?: boolean }),
+      expire: async () => { people.find(p => p.name === a[0])!.premium_until = '2020-09-01'; },
       take: () => bar.take(m(a[0]), item(a[1] as string), false, !!a[2]),
       setCredit: () => bar.setCredit(m(a[0]), a[1] as boolean),
       declare: () => bar.declare(a[0] as number, a[1] as 'cash'),
@@ -192,6 +197,7 @@ async function playSql(): Promise<unknown[]> {
     const run: Record<string, () => Promise<unknown>> = {
       setAccount: () => { const s = a[0] as { prepaid?: boolean; alcoholCash?: boolean }; return fn(w, 'club_bar_set_account', { p_prepaid: s.prepaid ?? null, p_alcohol: s.alcoholCash ?? null }); },
       setTarifs: () => { const s = a[0] as { dual?: boolean; extra?: number; creditStd?: boolean }; return fn(w, 'club_bar_set_tarifs', { p_dual: s.dual ?? null, p_extra: s.extra ?? null, p_credit_std: s.creditStd ?? null }); },
+      expire: () => pg.query(`update club_members set premium_until = '2020-09-01' where id = $1`, [m(a[0])]).then(() => undefined),
       take: () => fn(w, 'club_bar_take', { p_id: `30000000-0000-0000-0000-${String(++lineN).padStart(12, '0')}`, p_member: m(a[0]), p_item: ids[a[1] as string], ...(a[2] ? { p_paid: 'cash' } : {}) }),
       setCredit: () => fn(w, 'club_bar_set_credit', { p_member: m(a[0]), p_allowed: a[1] }),
       declare: () => fn(w, 'club_bar_declare', { p_amount: a[0], p_method: a[1] }),
@@ -235,7 +241,7 @@ describe('la démo et la base appliquent les mêmes règles', () => {
       ids[name] = (await pg.query<{ id: string }>('insert into club_members (user_id, name, role, treasurer) values ($1, $2, $3, $4) returning id', [uid(i), name, ...ROLE[name]])).rows[0].id;
     }
     ids.Papier = (await pg.query<{ id: string }>(`insert into club_members (name) values ('Papier') returning id`)).rows[0].id;
-    for (const f of ['008_club_bar_online.sql', '010_club_bar_account.sql', '011_club_bar_tarifs.sql']) await pg.exec(file(f));
+    for (const f of ['008_club_bar_online.sql', '010_club_bar_account.sql', '011_club_bar_tarifs.sql', '012_club_premium.sql']) await pg.exec(file(f));
     ids.cafe = (await pg.query<{ id: string }>(`insert into club_bar_items (name, price, sort) values ('Café', 50, 1) returning id`)).rows[0].id;
     ids.beer = (await pg.query<{ id: string }>(`insert into club_bar_items (name, price, sort, alcohol, price_std) values ('Bière', 200, 2, true, 350) returning id`)).rows[0].id;
     await pg.query('update club_bar_settings set online = true');
@@ -250,12 +256,15 @@ describe('la démo et la base appliquent les mêmes règles', () => {
       'accepté', BLOCKED.alcohol, 'accepté', 'accepté', 'accepté', BLOCKED.closed, 'accepté', 'accepté', 'accepté', 750, 'accepté',
       'accepté', 'accepté', 'accepté', 'Tu n\'as pas d\'avance à rembourser.', 700, 'Pas d\'avance à rembourser.', 'accepté', 'accepté', 'accepté', 'La recharge commence à 1 €.', 'accepté', 'accepté',
       'accepté', 'accepté', 'accepté', 'accepté', 'Action réservée aux gestionnaires et à la trésorerie.', 'accepté', BLOCKED.closed, 'accepté', 'accepté', 'accepté', BLOCKED.closed, 'accepté', 'accepté',
+      'accepté', BLOCKED.closed, 'accepté',
     ]);
     expect(fromDemo).toContain(BLOCKED.alcohol);
     expect(fromDemo).toContain(BLOCKED.closed);
 
     // Les prix notés pour Papier : 200 (un seul tarif), 350 (prix à part), 150 puis 120 (supplément de 1 € puis de 0,70 €).
     expect(db.lines.filter(l => l.member_id === 'm9').map(l => l.price)).toEqual([200, 350, 150, 120, 120]);
+    // Alice, premium expiré : son café au prix non premium (0,50 € + 0,70 €).
+    expect(db.lines.filter(l => l.member_id === id('Alice')).at(-1)!.price).toBe(120);
     for (const who of ['Alice', 'Bob'] as const) {
       const [{ b }] = (await pg.query<{ b: number }>('select paid - taken as b from club_bar_slates($1)', [ids[who]])).rows;
       expect(b).toBe(bal(who));

@@ -144,7 +144,8 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
   }, [reload, toast]);
   const shown = all ? lines : lines.slice(0, 8);
   const now = Date.now();
-  const items = d.items.filter(i => i.active);
+  // Au prix de la personne connectée : premium ou non (double tarification).
+  const items = d.items.filter(i => i.active).map(i => a ? { ...i, price: b.priceFor(i, a.premium ?? true, !!a.dualPrice, a.stdExtra) } : i);
   return (
     <div className="two">
       <div className="stack">
@@ -497,11 +498,11 @@ function Ask({ s, d, busy, remind }: { s: Slate; d: BarData; busy: boolean; remi
 }
 
 /** D'où vient l'ardoise permise ou fermée de cette fiche, en une phrase. */
-function creditHint(s: Slate, closedBy: { by: string | null; at: string | null } | null, override: { allowed: boolean; by: string | null; at: string } | null, creditStd: boolean): string {
+function creditHint(std: boolean, closedBy: { by: string | null; at: string | null } | null, override: { allowed: boolean; by: string | null; at: string } | null, creditStd: boolean): string {
   const who = override ? `${override.by ? ` par ${override.by}` : ''} le ${f.shortDate(override.at)}` : '';
   if (closedBy) return override ? `Fermée${who} : ses consos sont payées tout de suite ou couvertes par son solde.`
     : 'Fermée par la règle générale des non-premium (Tarifs et réglages) : ses consos sont payées tout de suite ou couvertes par son solde.';
-  if (override && !s.account && !creditStd) return `Permise pour cette fiche${who}, malgré la règle générale des non-premium.`;
+  if (override && std && !creditStd) return `Permise pour cette fiche${who}, malgré la règle générale des non-premium.`;
   if (override) return `Rouverte${who}.`;
   return 'Ferme-la si ses consos doivent être payées tout de suite ou couvertes par son solde.';
 }
@@ -532,7 +533,7 @@ function Detail({ s, d, closedBy, override, reload, remind, onRefund, onQr, onCl
         </div>
         {a && !own && <>
           <Switch label="Ardoise permise" checked={!closedBy} disabled={busy}
-            hint={creditHint(s, closedBy, override, a.creditStd ?? true)}
+            hint={creditHint(a.team?.nonPremium ? a.team.nonPremium.includes(id) : !s.account, closedBy, override, a.creditStd ?? true)}
             onChange={on => void run(async () => { await bar.setCredit(id, on); await reload(); }, on ? 'Ardoise rouverte.' : 'Ardoise fermée.')} />
           {override && a.creditStd !== undefined && (
             <button className="linkbtn" style={{ justifySelf: 'start' }} disabled={busy} onClick={() => void run(async () => { await bar.setCredit(id, null); await reload(); }, 'Règle générale rétablie.')}>Revenir à la règle générale</button>
@@ -833,7 +834,7 @@ function TarifsCard({ d, reload }: { d: BarData; reload: () => Promise<void> }) 
   return (
     <section className="card stack">
       <h2>Non-premium</h2>
-      <p className="muted">Un non-premium est un adhérent dont la fiche n'est pas reliée à un compte de l'application. Il consomme au comptoir, et paie par carte avec son QR code (Suivi).</p>
+      <p className="muted">Un non-premium est un adhérent sans statut premium en cours (fiche, Adhérents). Le statut est donné d'office quand son compte est validé, jusqu'au 1er septembre suivant. Sans l'application, il paie par carte avec son QR code (Suivi).</p>
       <Switch label="Double tarification" checked={!!a.dualPrice} disabled={off}
         hint="Cochée : les non-premium paient le prix non premium de chaque produit. Décochée : tout le monde paie le prix premium."
         onChange={on => void run(async () => { await bar.setTarifs({ dual: on }); await reload(); }, on ? 'Double tarification appliquée.' : 'Un seul tarif pour tous.')} />

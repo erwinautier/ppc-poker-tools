@@ -49,7 +49,7 @@ apparaît alors pour les adhérents. Ensuite, dans l'application :
 
 Sans ce script, l'application marche comme avant. Si tu relances `001_club.sql`, relance
 ensuite `002_club_accounts.sql`, `003_club_bar.sql`, `004_club_hu.sql`, `006_club_join_page.sql`,
-`008_club_bar_online.sql`, `010_club_bar_account.sql` puis `011_club_bar_tarifs.sql`.
+`008_club_bar_online.sql`, `010_club_bar_account.sql`, `011_club_bar_tarifs.sql` puis `012_club_premium.sql`.
 
 ## 2 quater. Jouer des tournois heads-up
 
@@ -232,6 +232,22 @@ paiement par carte (HelloAsso, dès que le paiement par carte est activé). À e
 WhatsApp ou à imprimer ; il n'est montré qu'une fois, un nouveau remplace l'ancien, et on
 peut le retirer. Pour le paiement par carte du QR code, redéploie `bar-pay` (section 2 octies).
 
+## 2 undecies. Le statut premium, avec sa date de fin
+
+Après 011, exécute `supabase/012_club_premium.sql` (compatible avec la version en ligne). Le
+bilan affiche la fin de la saison en cours (`fin_de_saison`), le nombre d'adhérents premium,
+de comptes validés et de non-premium : à la première exécution, **les comptes déjà validés
+deviennent premium jusqu'à la fin de la saison**, rien ne change pour eux. Si tu relances 011,
+relance 012 ensuite.
+
+- Quand un compte est validé, l'adhérent devient premium **d'office jusqu'au 1er septembre
+  suivant** (la fin de la saison), sauf s'il l'est déjà plus longtemps.
+- Dans **Adhérents**, la liste montre « Premium » ou « Premium expiré » ; dans la fiche
+  (crayon), la case **Premium** et sa date de fin se modifient.
+- Le statut décide, à la buvette, du tarif (double tarification) et de la règle d'ardoise des
+  non-premium. L'accès à l'application dépend toujours du compte validé : à la date de fin,
+  l'adhérent garde l'application, mais repasse au tarif non premium jusqu'au renouvellement.
+
 ## 3. Autoriser le lien « mot de passe oublié »
 
 Dans **Authentication > URL Configuration > Redirect URLs**, ajoute l'adresse
@@ -299,3 +315,4 @@ avec un faux HelloAsso : `tests/online.test.ts`. Aucun appel ne sort de la machi
 Le compte buvette (010) : `tests/accountsql.test.ts` pour la base, `tests/account.test.ts`
 pour la démo, avec un même scénario joué des deux côtés (mêmes refus, mêmes soldes, même journal).
 Les tarifs et le QR code (011) : `tests/tarifsql.test.ts`, le même scénario, et `tests/online.test.ts`.
+Le statut premium (012) : `tests/premiumsql.test.ts`, et le même scénario.

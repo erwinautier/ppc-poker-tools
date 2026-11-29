@@ -12,6 +12,8 @@ export interface Member {
   created_at: string;
   /** Trésorerie de la buvette : valide les paiements. Absent avant le script 003. */
   treasurer?: boolean;
+  /** Premium jusqu'à ce jour (exclu), « AAAA-MM-JJ » ; nul : pas premium. Absent avant le script 012. */
+  premium_until?: string | null;
 }
 
 export interface JoinRequest {
@@ -208,6 +210,17 @@ export function clubTeam(members: Member[]): Member[] {
 }
 
 /** Même règle que la base : le club garde un administrateur actif, avec un compte. */
+/** Le jour à Paris, « AAAA-MM-JJ ». */
+export const parisDay = (ms: number) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+/** La fin de la saison : le 1er septembre qui suit ce jour (comme club_season_end). */
+export function seasonEnd(day: string): string {
+  const [y, m] = day.split('-').map(Number);
+  return `${m >= 9 ? y + 1 : y}-09-01`;
+}
+/** Premium aujourd'hui. Avant le script 012 (date absente), premium voulait dire « compte relié ». */
+export const isPremium = (m: Pick<Member, 'user_id' | 'premium_until'>, now: number) =>
+  m.premium_until === undefined ? !!m.user_id : !!m.premium_until && m.premium_until > parisDay(now);
+
 export function isLastAdmin(members: Member[], m: Member): boolean {
   const counts = (x: Member) => x.role === 'admin' && x.active && !!x.user_id;
   return counts(m) && !members.some(x => x.id !== m.id && counts(x));
