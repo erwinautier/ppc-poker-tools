@@ -3,7 +3,7 @@ import { accountName, key, nameScore, waitingAccounts } from '../lib/accounts';
 import { useBar } from '../lib/barContext';
 import { api, listAccounts, listMembers, useClub, useLoad } from '../lib/club';
 import * as f from '../lib/format';
-import { ROLE_HINT, ROLE_LABEL, clubTeam, isLastAdmin, type Account, type JoinRequest, type Member, type Role } from '../lib/types';
+import { ROLE_HINT, ROLE_LABEL, clubTeam, isLastAdmin, isPremium, parisDay, seasonEnd, type Account, type JoinRequest, type Member, type Role } from '../lib/types';
 import { Choice, Empty, Field, Icon, Modal, State, Switch, useAction, useConfirm } from '../components/ui';
 
 const roleOptions = (...roles: Role[]) => roles.map(r => ({ value: r, label: ROLE_LABEL[r], hint: ROLE_HINT[r] }));
@@ -12,6 +12,14 @@ const makeAdmin = (name: string) => ({
   text: 'Cette personne aura les mêmes droits que toi, y compris celui de nommer d\'autres administrateurs et de changer ton rôle.',
   ok: 'Donner le rôle',
 });
+/** « 1er septembre 2027 » : la fin d'un statut premium. */
+const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
+/** Le statut premium dans la liste (script 012). */
+function PremiumTag({ m }: { m: Member }) {
+  if (m.premium_until === undefined) return null;
+  if (isPremium(m, Date.now())) return <span className="tag done" title={`Jusqu'au ${day(m.premium_until!)}`}>Premium</span>;
+  return m.premium_until ? <span className="tag" title={`Depuis le ${day(m.premium_until)}`}>Premium expiré</span> : null;
+}
 const NoAccount = ({ name }: { name: string }) => (
   <p className="muted">{name} n'a pas encore de compte relié. Le rôle est enregistré et prendra effet quand son compte sera validé avec cette fiche.</p>
 );
@@ -47,7 +55,7 @@ export function Members() {
   return (
     <>
       <div className="pagehead">
-        <div><h1>Adhérents</h1><p>{f.plural(members.filter(m => m.active).length, 'adhérent')}, dont {members.filter(m => m.active && m.user_id).length} avec un compte en ligne.</p></div>
+        <div><h1>Adhérents</h1><p>{f.plural(members.filter(m => m.active).length, 'adhérent')}, dont {members.filter(m => m.active && m.user_id).length} avec un compte en ligne{members.some(m => m.premium_until !== undefined) && ` et ${members.filter(m => m.active && isPremium(m, Date.now())).length} premium`}.</p></div>
         <button className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" />Ajouter</button>
       </div>
       <div className="stack">
@@ -107,6 +115,7 @@ export function Members() {
                     <span className="pname"><a href={`#/j/${m.id}`}>{m.name}</a>{a && <small>{accountName(a)}{a.email && `, ${a.email}`}</small>}</span>
                     {m.role !== 'member' && <span className="tag done">{ROLE_LABEL[m.role]}</span>}
                     {hasBar && m.treasurer && <span className="tag done">Trésorerie</span>}
+                    <PremiumTag m={m} />
                     <span className={`tag ${m.user_id ? 'open' : ''}`}>{m.user_id ? 'Compte relié' : 'Sans compte'}</span>
                     <button className="iconbtn" disabled={!isAdmin && (m.role !== 'member' || m.treasurer)} title={!isAdmin && (m.role !== 'member' || m.treasurer) ? 'Réservé aux administrateurs' : 'Modifier'} onClick={() => setEdit(m)} aria-label={`Modifier ${m.name}`}><Icon name="edit" size={16} /></button>
                   </div>
@@ -229,13 +238,17 @@ function EditMember({ m, members, isAdmin, isMe, onClose, done }: { m: Member; m
   const [role, setRole] = useState<Role>(m.role);
   const [active, setActive] = useState(m.active);
   const [treasurer, setTreasurer] = useState(!!m.treasurer);
+  // Statut premium (012) : coché d'office à la validation du compte, jusqu'au 1er septembre suivant.
+  const hasPremium = m.premium_until !== undefined;
+  const [premium, setPremium] = useState(isPremium(m, Date.now()));
+  const [until, setUntil] = useState(isPremium(m, Date.now()) ? m.premium_until! : seasonEnd(parisDay(Date.now())));
   const hasBar = !!useBar().data;
   const [run, busy] = useAction();
   const confirm = useConfirm();
   const last = isLastAdmin(members, m);
   const save = async () => {
     if (role === 'admin' && m.role !== 'admin' && !await confirm(makeAdmin(m.name))) return;
-    const ok = await run(async () => { await api.update('club_members', m.id, { name: name.trim(), active, ...(isAdmin ? { role } : {}), ...(isAdmin && hasBar ? { treasurer } : {}) }); await done(); }, 'Enregistré.');
+    const ok = await run(async () => { await api.update('club_members', m.id, { name: name.trim(), active, ...(isAdmin ? { role } : {}), ...(isAdmin && hasBar ? { treasurer } : {}), ...(hasPremium ? { premium_until: premium ? until : null } : {}) }); await done(); }, 'Enregistré.');
     if (ok) onClose();
   };
   return (
@@ -248,6 +261,13 @@ function EditMember({ m, members, isAdmin, isMe, onClose, done }: { m: Member; m
         {last && role !== 'admin' && <p className="muted">Le club doit garder au moins un administrateur : nommes-en un autre d'abord.</p>}
         {isAdmin && hasBar && <Switch label="Trésorerie de la buvette" hint="Valide les paiements et voit toutes les ardoises" checked={treasurer} onChange={setTreasurer} />}
         <Switch label="Adhérent actif" hint="Un ancien adhérent garde ses résultats et les outils, mais n'entre plus dans l'espace du club" checked={active} onChange={setActive} />
+        {hasPremium && <>
+          <Switch label="Premium" checked={premium} onChange={setPremium}
+            hint="Coché d'office quand son compte est validé, jusqu'au 1er septembre suivant. À la buvette : tarif premium et règle d'ardoise des premium. L'accès à l'application ne change pas." />
+          {premium && <Field label="Jusqu'au" hint={until <= parisDay(Date.now()) ? 'Cette date est passée : le statut est terminé.' : `Le statut prend fin le ${day(until)}.`}>
+            <input type="date" value={until} required onChange={e => setUntil(e.target.value)} style={{ maxWidth: 200 }} />
+          </Field>}
+        </>}
         {isAdmin && m.user_id && <div><button type="button" className="btn sm" disabled={busy} onClick={async () => {
           if (await confirm({ title: 'Détacher le compte ?', text: 'Son compte repassera à valider : la personne n\'ouvrira plus Le Club, le Range Editor ni le Trainer avant une nouvelle validation. Ses ranges sont conservées.', ok: 'Détacher', danger: true })) {
             if (await run(async () => { await api.update('club_members', m.id, { user_id: null }); await done(); }, 'Compte détaché.')) onClose();
@@ -297,6 +317,7 @@ function ValidateAccount({ r, members, isAdmin, full, reload, onClose }: { r: Pe
           </button>
         ))}</div>}
         {full && <Field label={free.length > 0 ? 'Sinon, nom de sa nouvelle fiche' : 'Nom de sa fiche'}><input value={name} maxLength={60} onChange={e => setName(e.target.value)} /></Field>}
+        {members.some(m => m.premium_until !== undefined) && <p className="muted">Une fois le compte validé, la personne est premium jusqu'au {day(seasonEnd(parisDay(Date.now())))} (modifiable dans sa fiche).</p>}
         <div className="row end">
           {!full && <button type="button" className="btn danger" disabled={busy} onClick={() => run(async () => { await api.remove('club_join_requests', r.user_id); await reload(); }, 'Demande refusée.').then(x => { if (x) onClose(); })}>Refuser</button>}
           <button type="button" className="btn" onClick={onClose}>Annuler</button>

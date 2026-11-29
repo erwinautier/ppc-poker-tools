@@ -1,6 +1,6 @@
 /** Buvette de la démo : les règles de 003, 008 et 010_club_bar_account.sql, dans le navigateur. */
 import { BLOCKED, STD_EXTRA, balanceOf, canUndo, bySize, coverOf, priceFor, totals, ONLINE_MIN, TOPUP_MAX, UNDO_MINUTES, type Account, type BarApi, type BarItem, type BarLine, type BarPayment, type BarSettings, type Entry, type Kiosk, type Ledger, type PayMethod, type PayStatus, type RawSlate, type RefundMethod } from './bar';
-import type { Member } from './types';
+import { isPremium, type Member } from './types';
 
 export interface LineRow {
   id: string; member_id: string; item_id: string | null; label: string; price: number; guest: boolean;
@@ -102,7 +102,7 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
   const acct = (): Required<AccountSettings> => ({ ...DEMO_ACCOUNT, ...db().account });
   const credits = () => db().credit ?? [];
   const links = () => db().paylinks ?? [];
-  const premium = (m: Member) => !!m.user_id;
+  const premium = (m: Member) => isPremium(m, now());
   const priceOf = (i: BarItem, m: Member) => priceFor(i, premium(m), acct().dualPrice, acct().stdExtra);
   const refunds = () => db().refunds ?? [];
   const writeoffs = () => db().writeoffs ?? [];
@@ -130,9 +130,10 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
     const asked = refunds().filter(r => r.status === 'asked');
     const refundOf = (r: RefundRow) => ({ id: r.id, member_id: r.member_id, name: name(r.member_id) ?? '', amount: r.amount, asked_at: r.asked_at });
     return {
-      ...a, credit: creditOk(me.id),
+      ...a, credit: creditOk(me.id), premium: premium(me), premiumUntil: me.premium_until ?? null,
       refund: asked.filter(r => r.member_id === me.id).map(refundOf)[0] ?? null,
       team: manage ? {
+        nonPremium: members().filter(m => m.active && !premium(m)).map(m => m.id),
         closed: members().filter(m => m.active && !creditOk(m.id)).map(m => { const c = explicit(m.id); return { member_id: m.id, by: c ? name(c.by_member) : null, at: c?.created_at ?? null }; }),
         overrides: [...lastCredit.values()].filter(c => c.allowed !== null).map(c => ({ member_id: c.member_id, allowed: c.allowed!, by: name(c.by_member), at: c.created_at })),
         links: links().filter(l => !l.revoked_at).map(l => ({ member_id: l.member_id, name: name(l.member_id) ?? '', created_at: l.created_at, used_at: l.used_at }))
@@ -331,7 +332,7 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
     async paylinkCreate(memberId) {
       const me = needManager(), m = person(memberId);
       if (!m.active) throw new Error('Cet adhérent n\'existe plus.');
-      if (premium(m)) throw new Error(`${m.name} a l'application : il paie depuis son compte.`);
+      if (m.user_id) throw new Error(`${m.name} a l'application : il paie depuis son compte.`);
       for (const l of links()) if (l.member_id === memberId && !l.revoked_at) l.revoked_at = iso();
       const key = Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
       (db().paylinks ??= []).push({ id: uid(), member_id: memberId, key, created_by: me.id, created_at: iso(), used_at: null, revoked_at: null });

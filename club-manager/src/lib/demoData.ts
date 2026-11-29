@@ -3,7 +3,7 @@ import { generateLevels, PRESETS, DEFAULT_CHIPS } from './structure';
 import { DEFAULT_BAR } from './bar';
 import type { BarDb } from './demoBar';
 import type { JoinPageRow } from './joinPage';
-import { DEFAULT_SCORING, withSettings, type Account, type Championship, type Entry, type HuMatch, type JoinRequest, type Knockout, type Member, type Payment, type Structure, type Tournament } from './types';
+import { DEFAULT_SCORING, parisDay, seasonEnd, withSettings, type Account, type Championship, type Entry, type HuMatch, type JoinRequest, type Knockout, type Member, type Payment, type Structure, type Tournament } from './types';
 
 export interface DemoDb {
   club_members: Member[];
@@ -56,6 +56,8 @@ export function seedDemo(now: number): DemoDb {
   const members: Member[] = NAMES.map((name, i) => ({
     id: `demo-m-${i}`, user_id: i === 0 ? DEMO_USERS.admin : i === 3 ? DEMO_USERS.member : i < 12 ? `demo-user-${i}` : null,
     name, role: i === 0 ? 'admin' : i === 1 ? 'director' : 'member', active: true, created_at: iso(now - 200 * DAY), treasurer: i === 2,
+    // Les comptes validés sont premium jusqu'à la fin de la saison ; l'un d'eux a laissé passer la date.
+    premium_until: i === 11 ? `${Number(seasonEnd(parisDay(now)).slice(0, 4)) - 1}-09-01` : i < 12 ? seasonEnd(parisDay(now)) : null,
   }));
 
   const structures: Structure[] = PRESETS.map(p => ({
