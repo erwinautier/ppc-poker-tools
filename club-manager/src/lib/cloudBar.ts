@@ -1,6 +1,6 @@
 /** Buvette sur la vraie base : les fonctions de 003_club_bar.sql, et les consos gardées sans réseau. */
 import { DbError, MissingRpc, type Api, type Rpc } from './api';
-import { bySize, totals, type Account, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type Ledger, type Online, type OnlineStatus, type RawSlate } from './bar';
+import { bySize, totals, type Account, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type Ledger, type Online, type OnlineStatus, type PayLinkInfo, type RawSlate } from './bar';
 import { createQueue, type Op, type Queue } from './barQueue';
 import { kioskKey } from './kiosk';
 
@@ -114,7 +114,7 @@ export function createCloudBar(api: Api): BarApi {
       }
       // Le script 010 ajoute la case « alcool » aux produits : la base connaît alors « payé tout de suite ».
       const payNow = raw.items.some(i => typeof i.alcohol === 'boolean');
-      return { items: raw.items, people: [...raw.people].sort((a, b) => a.name.localeCompare(b.name, 'fr')), tally, queued: ops.length, payNow };
+      return { ...raw, items: raw.items, people: [...raw.people].sort((a, b) => a.name.localeCompare(b.name, 'fr')), tally, queued: ops.length, payNow };
     },
     async take(memberId, item, guest = false, paid = false) {
       const who = await owner();
@@ -135,7 +135,7 @@ export function createCloudBar(api: Api): BarApi {
     adjust: (p_member, p_amount, p_label) => api.rpc('club_bar_adjust', { p_member, p_amount, p_label }),
     remind: p_members => api.rpc<number>('club_bar_remind', { p_members }),
     seen: () => api.rpc('club_bar_seen'),
-    saveItem: i => api.rpc('club_bar_save_item', { p_id: i.id ?? null, p_name: i.name, p_emoji: i.emoji, p_price: i.price, p_active: i.active, ...(i.alcohol === undefined ? {} : { p_alcohol: i.alcohol }) }),
+    saveItem: i => api.rpc('club_bar_save_item', { p_id: i.id ?? null, p_name: i.name, p_emoji: i.emoji, p_price: i.price, p_active: i.active, ...(i.alcohol === undefined ? {} : { p_alcohol: i.alcohol }), ...(i.price_std === undefined ? {} : { p_price_std: i.price_std }) }),
     moveItem: (p_id, p_by) => api.rpc('club_bar_move_item', { p_id, p_by }),
     saveSettings: s => api.rpc('club_bar_save_settings', { p_alert: s.alert, p_days: s.days, p_pay_info: s.payInfo }),
     payOnline: async amount => (await api.invoke<{ url: string }>('bar-pay', { action: 'start', ...(amount === undefined ? {} : { amount }) })).url,
@@ -150,6 +150,11 @@ export function createCloudBar(api: Api): BarApi {
     refund: (p_member, p_method) => api.rpc<number>('club_bar_refund', { p_member, p_method }),
     writeoff: (p_member, keep = false) => api.rpc<number>('club_bar_writeoff', { p_member, p_keep: keep }),
     ledger: (from, to) => api.rpc<Ledger>('club_bar_ledger', { p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString() }),
+    setTarifs: s => api.rpc('club_bar_set_tarifs', { p_dual: s.dual ?? null, p_extra: s.extra ?? null, p_credit_std: s.creditStd ?? null }),
+    paylinkCreate: p_member => api.rpc<string>('club_bar_paylink_create', { p_member }),
+    paylinkRevoke: p_member => api.rpc('club_bar_paylink_revoke', { p_member }),
+    paylinkInfo: p_key => api.rpc<PayLinkInfo>('club_bar_paylink_info', { p_key }),
+    payByLink: async (key, amount) => (await api.invoke<{ url: string }>('bar-pay', { action: 'link', key, ...(amount === undefined ? {} : { amount }) })).url,
     kiosks: () => api.rpc<Kiosk[]>('club_bar_kiosks'),
     createKiosk: p_name => api.rpc<string>('club_bar_create_kiosk', { p_name }),
     revokeKiosk: p_id => api.rpc('club_bar_revoke_kiosk', { p_id }),

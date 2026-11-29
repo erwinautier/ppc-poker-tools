@@ -11,6 +11,8 @@ import { messageOf } from '../lib/api';
 import { Choice, Empty, Field, Icon, Modal, NumberInput, Qr, State, Switch, useAction, useConfirm, useToast } from '../components/ui';
 
 const when = (iso: string) => `${f.shortDate(iso)} à ${f.time(iso)}`;
+/** « de Bruno », « d'Alan » : l'élision devant une voyelle. */
+const de = (name: string) => /^[aeiouyhàâäéèêëîïôöùûü]/i.test(name) ? `d'${name}` : `de ${name}`;
 // « En ligne » ne se déclare pas : HelloAsso le confirme lui-même.
 const METHODS = (Object.keys(b.METHOD) as PayMethod[]).filter(m => m !== 'online').map(value => ({ value, label: b.METHOD[value] }));
 
@@ -116,6 +118,8 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
     if (!back) return;
     history.replaceState(null, '', `${location.pathname}${isDemo ? '?demo' : ''}${location.hash}`);
     if (back.kind === 'back') { toast('Paiement par carte abandonné.'); return; }
+    // Payé avec le QR code d'un adhérent sans compte : c'est son ardoise, pas la tienne.
+    if (back.link) { toast(back.kind === 'paid' ? 'Paiement par QR code transmis : l\'ardoise est soldée dès que HelloAsso le confirme.' : 'Le paiement par carte n\'a pas abouti.', back.kind === 'paid' ? 'ok' : 'error'); return; }
     const id = back.id;
     if (!id) { toast('Le paiement par carte n\'a pas abouti.', 'error'); return; }
     setChecking(true);
@@ -293,7 +297,7 @@ function CardModal({ amount, reload, onClose }: { amount: number; reload: () => 
   );
 }
 
-function LineRow({ l, action }: { l: BarLine; action?: React.ReactNode }) {
+export function LineRow({ l, action }: { l: BarLine; action?: React.ReactNode }) {
   return (
     <div className={`prow ${l.cancelled_at ? 'barcancel' : ''}`}>
       <span className="pname">{l.label}{l.guest && ' (invité)'}<small>{when(l.created_at)}{l.by && `, noté par ${l.by}`}{l.cancelled_at && ', annulé'}{l.queued && ', en attente de réseau'}</small></span>
@@ -339,6 +343,8 @@ function Follow({ d, team, reload }: { d: BarData; team: NonNullable<BarData['te
   const [adjusting, setAdjusting] = useState(false);
   const [allCards, setAllCards] = useState(false);
   const [refunding, setRefunding] = useState<string | null>(null);
+  // '' : la liste des QR codes ; un identifiant : le QR code de cette fiche.
+  const [qrFor, setQrFor] = useState<string | null>(null);
   const [run, busy] = useAction();
   const confirm = useConfirm();
   const toast = useToast();
@@ -444,6 +450,7 @@ function Follow({ d, team, reload }: { d: BarData; team: NonNullable<BarData['te
           <button key={k} className={`toggle ${filter === k ? 'on' : ''}`} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? 'all' : k)}>{label}</button>
         ))}
         <span className="spacer" />
+        {at?.links && <button className="btn sm" onClick={() => setQrFor('')}><Icon name="card" size={15} />QR codes de paiement{at.links.length > 0 ? ` (${at.links.length})` : ''}</button>}
         {d.validate && <button className="btn sm" onClick={() => setAdjusting(true)}>Reprise ou correction</button>}
         {canAsk.length > 1 && <button className="btn sm" disabled={busy} onClick={async () => { if (await confirm({ title: `Rappeler ${f.plural(canAsk.length, 'personne')} ?`, text: canAsk.map(s => `${s.name} (${b.money(s.open)})`).join(', ') + '.', ok: 'Envoyer les rappels' })) void remind(canAsk.map(s => s.member_id)); }}>Rappeler les retards ({canAsk.length})</button>}
       </div>
@@ -465,7 +472,9 @@ function Follow({ d, team, reload }: { d: BarData; team: NonNullable<BarData['te
           </div>
         )}
       </div>
-      {open && <Detail s={open} d={d} closedBy={closed.get(open.member_id) ?? null} reload={reload} remind={remind} onRefund={() => setRefunding(open.member_id)} onClose={() => setDetail(null)} />}
+      {open && <Detail s={open} d={d} closedBy={closed.get(open.member_id) ?? null} override={at?.overrides?.find(o => o.member_id === open.member_id) ?? null} reload={reload} remind={remind}
+        onRefund={() => setRefunding(open.member_id)} onQr={() => setQrFor(open.member_id)} onClose={() => setDetail(null)} />}
+      {qrFor !== null && <PayLinks d={d} member={qrFor || null} reload={reload} onClose={() => setQrFor(null)} />}
       {adjusting && <Adjust reload={reload} onClose={() => setAdjusting(false)} />}
       {toRefund && <RefundModal s={toRefund} reload={reload} onClose={() => setRefunding(null)} />}
     </div>
@@ -487,8 +496,19 @@ function Ask({ s, d, busy, remind }: { s: Slate; d: BarData; busy: boolean; remi
   );
 }
 
-function Detail({ s, d, closedBy, reload, remind, onRefund, onClose }: {
-  s: Slate; d: BarData; closedBy: { by: string | null; at: string } | null; reload: () => Promise<void>; remind: (ids: string[]) => void; onRefund: () => void; onClose: () => void;
+/** D'où vient l'ardoise permise ou fermée de cette fiche, en une phrase. */
+function creditHint(s: Slate, closedBy: { by: string | null; at: string | null } | null, override: { allowed: boolean; by: string | null; at: string } | null, creditStd: boolean): string {
+  const who = override ? `${override.by ? ` par ${override.by}` : ''} le ${f.shortDate(override.at)}` : '';
+  if (closedBy) return override ? `Fermée${who} : ses consos sont payées tout de suite ou couvertes par son solde.`
+    : 'Fermée par la règle générale des non-premium (Tarifs et réglages) : ses consos sont payées tout de suite ou couvertes par son solde.';
+  if (override && !s.account && !creditStd) return `Permise pour cette fiche${who}, malgré la règle générale des non-premium.`;
+  if (override) return `Rouverte${who}.`;
+  return 'Ferme-la si ses consos doivent être payées tout de suite ou couvertes par son solde.';
+}
+
+function Detail({ s, d, closedBy, override, reload, remind, onRefund, onQr, onClose }: {
+  s: Slate; d: BarData; closedBy: { by: string | null; at: string | null } | null; override: { allowed: boolean; by: string | null; at: string } | null;
+  reload: () => Promise<void>; remind: (ids: string[]) => void; onRefund: () => void; onQr: () => void; onClose: () => void;
 }) {
   const id = s.member_id, own = id === d.slate.member_id, now = Date.now(), a = d.account;
   // Le solde change : le détail se relit.
@@ -508,12 +528,16 @@ function Detail({ s, d, closedBy, reload, remind, onRefund, onClose }: {
           {d.validate && !own && <button className="btn primary sm" onClick={() => setPaying(true)}>Encaisser</button>}
           {a && d.validate && !own && b.balanceOf(s) > 0 && <button className="btn sm" onClick={onRefund}>Rembourser l'avance</button>}
           {s.open > 0 && !own && <Ask s={s} d={d} busy={busy} remind={remind} />}
+          {a?.team?.links && !s.account && s.active && <button className="btn sm" onClick={onQr}><Icon name="card" size={15} />QR code de paiement</button>}
         </div>
-        {a && !own && (
+        {a && !own && <>
           <Switch label="Ardoise permise" checked={!closedBy} disabled={busy}
-            hint={closedBy ? `Fermée${closedBy.by ? ` par ${closedBy.by}` : ''} le ${f.shortDate(closedBy.at)} : ses consos sont payées tout de suite ou couvertes par son solde.` : 'Ferme-la si ses consos doivent être payées tout de suite ou couvertes par son solde.'}
+            hint={creditHint(s, closedBy, override, a.creditStd ?? true)}
             onChange={on => void run(async () => { await bar.setCredit(id, on); await reload(); }, on ? 'Ardoise rouverte.' : 'Ardoise fermée.')} />
-        )}
+          {override && a.creditStd !== undefined && (
+            <button className="linkbtn" style={{ justifySelf: 'start' }} disabled={busy} onClick={() => void run(async () => { await bar.setCredit(id, null); await reload(); }, 'Règle générale rétablie.')}>Revenir à la règle générale</button>
+          )}
+        </>}
         {!q.data ? <State loading={q.loading} error={q.error} onRetry={q.reload} /> : <>
           {q.data.payments.length > 0 && <div><h3 className="barh">Paiements</h3><div className="plist">{q.data.payments.map(p => <PayRow key={p.id} p={p} action={p.decided_by && <span className="muted">par {p.decided_by}</span>} />)}</div></div>}
           <div>
@@ -724,7 +748,7 @@ function Prices({ d, isStaff, reload }: { d: BarData; isStaff: boolean; reload: 
               <span className="baremoji sm" aria-hidden="true">{i.emoji || '•'}</span>
               <span className="pname">{i.name}{(!i.active || i.alcohol) && <small>{[i.alcohol && 'Boisson alcoolisée', !i.active && 'Plus proposé'].filter(Boolean).join(', ')}</small>}</span>
               <span className="acts">
-                <b className="tnum">{b.money(i.price)}</b>
+                <b className="tnum">{b.money(i.price)}{d.account?.dualPrice && <span className="muted"> · {b.money(b.priceFor(i, false, true, d.account.stdExtra))}</span>}</b>
                 <button className="iconbtn" disabled={busy || n === 0} aria-label={`Monter ${i.name}`} onClick={() => run(async () => { await bar.moveItem(i.id, -1); await reload(); })}><Icon name="up" size={15} /></button>
                 <button className="iconbtn" disabled={busy || n === d.items.length - 1} aria-label={`Descendre ${i.name}`} onClick={() => run(async () => { await bar.moveItem(i.id, 1); await reload(); })}><Icon name="down" size={15} /></button>
                 <button className="iconbtn" aria-label={`Modifier ${i.name}`} onClick={() => setEdit(i)}><Icon name="edit" size={15} /></button>
@@ -743,6 +767,7 @@ function Prices({ d, isStaff, reload }: { d: BarData; isStaff: boolean; reload: 
           <div className="row end"><button className="btn primary" disabled={busy}>Enregistrer</button></div>
         </form>
         <AccountCard d={d} reload={reload} />
+        {d.account?.dualPrice !== undefined && <TarifsCard d={d} reload={reload} />}
         <OnlineCard d={d} reload={reload} />
         <section className="card barqr">
           <div><h2>QR code pour le bar</h2><p className="muted">À imprimer : il ouvre la buvette sur le téléphone de l'adhérent.</p></div>
@@ -750,7 +775,7 @@ function Prices({ d, isStaff, reload }: { d: BarData; isStaff: boolean; reload: 
         </section>
         {isStaff && <Kiosks />}
       </div>
-      {edit && <EditItem item={edit === 'new' ? null : edit} alcoholRule={!!d.account} reload={reload} onClose={() => setEdit(null)} />}
+      {edit && <EditItem item={edit === 'new' ? null : edit} alcoholRule={!!d.account} extra={d.account?.stdExtra} reload={reload} onClose={() => setEdit(null)} />}
     </div>
   );
 }
@@ -799,8 +824,95 @@ function OnlineCard({ d, reload }: { d: BarData; reload: () => Promise<void> }) 
   );
 }
 
-function EditItem({ item, alcoholRule, reload, onClose }: { item: BarItem | null; alcoholRule: boolean; reload: () => Promise<void>; onClose: () => void }) {
+/** Deux tarifs et l'ardoise des non-premium (011) : gestionnaires, administrateurs, trésorerie. */
+function TarifsCard({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
+  const a = d.account!;
+  const [extra, setExtra] = useState<number | null>((a.stdExtra ?? b.STD_EXTRA) / 100);
+  const [run, busy] = useAction();
+  const off = !d.manage || busy;
+  return (
+    <section className="card stack">
+      <h2>Non-premium</h2>
+      <p className="muted">Un non-premium est un adhérent dont la fiche n'est pas reliée à un compte de l'application. Il consomme au comptoir, et paie par carte avec son QR code (Suivi).</p>
+      <Switch label="Double tarification" checked={!!a.dualPrice} disabled={off}
+        hint="Cochée : les non-premium paient le prix non premium de chaque produit. Décochée : tout le monde paie le prix premium."
+        onChange={on => void run(async () => { await bar.setTarifs({ dual: on }); await reload(); }, on ? 'Double tarification appliquée.' : 'Un seul tarif pour tous.')} />
+      <form className="stack" onSubmit={e => { e.preventDefault(); void run(async () => { await bar.setTarifs({ extra: b.cents(extra ?? 0) }); await reload(); }, 'Supplément enregistré.'); }}>
+        <Field label="Supplément non premium (€)" hint="Pour les produits sans prix non premium à part (Produits, crayon).">
+          <NumberInput value={extra} step={0.1} min={0} max={100} onChange={setExtra} />
+        </Field>
+        <div className="row end"><button className="btn" disabled={off || b.cents(extra ?? 0) === a.stdExtra}>Enregistrer</button></div>
+      </form>
+      <Switch label="Ardoise pour les non-premium" checked={a.creditStd ?? true} disabled={off}
+        hint="La règle générale. Au cas par cas, dans la fiche de chacun (Suivi) : « Ardoise permise »."
+        onChange={on => void run(async () => { await bar.setTarifs({ creditStd: on }); await reload(); }, on ? 'Ardoise permise aux non-premium.' : 'Plus d\'ardoise pour les non-premium, sauf exception.')} />
+    </section>
+  );
+}
+
+/** Les QR codes de paiement des non-premium : en créer un, le montrer, le retirer. */
+function PayLinks({ d, member, reload, onClose }: { d: BarData; member: string | null; reload: () => Promise<void>; onClose: () => void }) {
+  const m = useLoad(listMembers, []);
+  const std = (m.data ?? []).filter(x => x.active && !x.user_id).sort((x, y) => x.name.localeCompare(y.name, 'fr'));
+  const links = d.account?.team?.links ?? [];
+  const [who, setWho] = useState(member ?? '');
+  const [made, setMade] = useState<{ name: string; url: string } | null>(null);
+  const [run, busy] = useAction();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const nameOf = (id: string) => std.find(x => x.id === id)?.name ?? links.find(l => l.member_id === id)?.name ?? '';
+  const create = async (id: string) => {
+    if (links.some(l => l.member_id === id) && !await confirm({ title: `Nouveau QR code pour ${nameOf(id)} ?`, text: 'L\'ancien ne marchera plus.', ok: 'Créer' })) return;
+    void run(async () => { const k = await bar.paylinkCreate(id); setMade({ name: nameOf(id), url: b.payLinkUrl(k) }); await reload(); });
+  };
+  if (made) {
+    return (
+      <Modal title={`QR code ${de(made.name)}`} onClose={onClose}>
+        <div className="stack">
+          <p>À envoyer à {made.name.split(' ')[0]} (WhatsApp, SMS) ou à imprimer. Il ouvre une page qui ne montre que <b>son ardoise</b>, avec le paiement par carte. <b>Il n'est montré qu'une fois</b> : si besoin, crées-en un nouveau.</p>
+          <div style={{ display: 'grid', justifyItems: 'center' }}><Qr text={made.url} size={200} /></div>
+          <div className="row end">
+            <button className="btn" onClick={async () => { try { await navigator.clipboard.writeText(made.url); toast('Lien copié.'); } catch { toast('Copie impossible dans ce navigateur.', 'error'); } }}><Icon name="copy" />Copier le lien</button>
+            <button className="btn primary" onClick={onClose}>C'est fait</button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal title="QR codes de paiement" onClose={onClose}>
+      <div className="stack">
+        <p className="muted">Pour un non-premium (sans compte dans l'application) : son QR code ouvre une page avec son ardoise et le paiement par carte (HelloAsso){d.online?.on ? '' : ', dès que le paiement par carte sera activé'}.</p>
+        <form className="row" onSubmit={e => { e.preventDefault(); if (who) void create(who); }}>
+          <select value={who} aria-label="Adhérent" onChange={e => setWho(e.target.value)} style={{ maxWidth: 260 }}>
+            <option value="">Choisir un adhérent</option>
+            {std.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+          <button className="btn primary" disabled={busy || !who}>Créer le QR code</button>
+        </form>
+        {links.length > 0 && (
+          <div className="plist">
+            {links.map(l => (
+              <div className="prow" key={l.member_id}>
+                <span className="pname">{l.name}<small>créé le {f.shortDate(l.created_at)}{l.used_at ? `, ouvert le ${when(l.used_at)}` : ', jamais ouvert'}</small></span>
+                <span className="acts">
+                  <button className="btn ghost sm" disabled={busy} onClick={async () => {
+                    if (await confirm({ title: `Retirer le QR code ${de(l.name)} ?`, text: 'Il ne marchera plus.', ok: 'Retirer', danger: true })) void run(async () => { await bar.paylinkRevoke(l.member_id); await reload(); }, 'QR code retiré.');
+                  }}>Retirer</button>
+                  <button className="btn sm" disabled={busy} onClick={() => void create(l.member_id)}>Nouveau</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function EditItem({ item, alcoholRule, extra, reload, onClose }: { item: BarItem | null; alcoholRule: boolean; extra?: number; reload: () => Promise<void>; onClose: () => void }) {
   const [alcohol, setAlcohol] = useState(item?.alcohol ?? false);
+  const [std, setStd] = useState<number | null>(item?.price_std != null ? item.price_std / 100 : null);
   const [name, setName] = useState(item?.name ?? '');
   const [emoji, setEmoji] = useState(item?.emoji ?? '');
   const [price, setPrice] = useState<number | null>(item ? item.price / 100 : null);
@@ -808,10 +920,15 @@ function EditItem({ item, alcoholRule, reload, onClose }: { item: BarItem | null
   const [run, busy] = useAction();
   return (
     <Modal title={item ? item.name : 'Nouveau produit'} onClose={onClose}>
-      <form className="stack" onSubmit={e => { e.preventDefault(); void run(async () => { await bar.saveItem({ id: item?.id, name, emoji, price: b.cents(price ?? 0), active, ...(alcoholRule ? { alcohol } : {}) }); await reload(); }, 'Enregistré.').then(x => { if (x) onClose(); }); }}>
+      <form className="stack" onSubmit={e => { e.preventDefault(); void run(async () => { await bar.saveItem({ id: item?.id, name, emoji, price: b.cents(price ?? 0), active, ...(alcoholRule ? { alcohol } : {}), ...(extra !== undefined ? { price_std: std === null ? null : b.cents(std) } : {}) }); await reload(); }, 'Enregistré.').then(x => { if (x) onClose(); }); }}>
         <div className="form">
           <Field label="Nom"><input value={name} required maxLength={30} onChange={e => setName(e.target.value)} /></Field>
-          <Field label="Prix (€)"><NumberInput value={price} step={0.01} min={0} max={100} onChange={setPrice} /></Field>
+          <Field label={extra !== undefined ? 'Prix premium (€)' : 'Prix (€)'}><NumberInput value={price} step={0.01} min={0} max={100} onChange={setPrice} /></Field>
+          {extra !== undefined && (
+            <Field label="Prix non premium (€)" hint={`Vide : prix premium + ${b.money(extra)}`}>
+              <NumberInput value={std} step={0.01} min={0} max={100} placeholder={price === null ? '' : String((b.cents(price) + extra) / 100).replace('.', ',')} onChange={setStd} />
+            </Field>
+          )}
           <Field label="Symbole" hint="Un émoji, facultatif"><input value={emoji} maxLength={8} onChange={e => setEmoji(e.target.value)} /></Field>
         </div>
         <Switch label="Proposé à la buvette" checked={active} onChange={setActive} />

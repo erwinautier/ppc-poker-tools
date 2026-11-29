@@ -19,15 +19,17 @@ const said = (x: Promise<unknown>) => x.then(r => typeof r === 'number' ? r : 'a
 // ── La démo ─────────────────────────────────────────────────────────────────
 let db: BarDb, people: Member[], actor: BarActor, now: number, n: number, bar: BarApi;
 const as = (who: Name | 'kiosk') => { actor = who === 'kiosk' ? { me: null, kiosk: true } : { me: people.find(m => m.name === who)!, kiosk: false }; };
-const id = (who: Name) => people.find(m => m.name === who)!.id;
+const id = (who: Name | 'Papier') => people.find(m => m.name === who)!.id;
 const item = (x: string) => db.items.find(i => i.id === x)!;
 const bal = (who: Name) => { const s = slateOf(db, people.find(m => m.name === who)!); return s.paid - s.taken; };
 function demo() {
   people = NAMES.map((name, i) => ({ id: `m${i}`, user_id: `u${i}`, name, role: ROLE[name][0], treasurer: ROLE[name][1], active: true, created_at: '' }));
+  // Une fiche sans compte : un non-premium (011).
+  people.push({ id: 'm9', user_id: null, name: 'Papier', role: 'member', active: true, created_at: '' });
   db = {
-    items: [{ id: 'cafe', name: 'Café', emoji: '', price: 50, active: true, sort: 1, alcohol: false }, { id: 'beer', name: 'Bière', emoji: '', price: 200, active: true, sort: 2, alcohol: true }],
+    items: [{ id: 'cafe', name: 'Café', emoji: '', price: 50, active: true, sort: 1, alcohol: false }, { id: 'beer', name: 'Bière', emoji: '', price: 200, active: true, sort: 2, alcohol: true, price_std: 350 }],
     lines: [], payments: [], reminders: [], settings: { ...DEFAULT_BAR }, kiosks: [{ id: 'demo-kiosk', name: 'Bar', created_at: '', used_at: null }],
-    account: { prepaid: false, alcoholCash: false, writeoffDays: 0 },
+    account: { prepaid: false, alcoholCash: false, writeoffDays: 0, dualPrice: false, stdExtra: 100, creditStd: true },
   };
   // Une seconde par opération : l'ordre du journal ne dépend pas du hasard.
   now = T0; n = 0;
@@ -130,6 +132,20 @@ const SCENARIO: Step[] = [
   ['Bob', 'payOnline', 50],
   ['Bob', 'payOnline', 2500],
   ['Bob', 'take', 'Bob', 'beer'],
+  // 011 : deux tarifs et l'ardoise des non-premium.
+  ['Dir', 'take', 'Papier', 'beer', true],
+  ['Trés', 'setTarifs', { dual: true }],
+  ['Dir', 'take', 'Papier', 'beer', true],
+  ['Dir', 'take', 'Papier', 'cafe'],
+  ['Alice', 'setTarifs', { creditStd: false }],
+  ['Trés', 'setTarifs', { creditStd: false, extra: 70 }],
+  ['Dir', 'take', 'Papier', 'cafe'],
+  ['Dir', 'setCredit', 'Papier', true],
+  ['Dir', 'take', 'Papier', 'cafe'],
+  ['Dir', 'setCredit', 'Papier', null],
+  ['Dir', 'take', 'Papier', 'cafe'],
+  ['Dir', 'take', 'Papier', 'cafe', true],
+  ['Alice', 'take', 'Alice', 'cafe', true],
 ];
 
 async function playDemo(): Promise<unknown[]> {
@@ -139,6 +155,7 @@ async function playDemo(): Promise<unknown[]> {
     const m = (x: unknown) => id(x as Name);
     const run: Record<string, () => Promise<unknown>> = {
       setAccount: () => bar.setAccount(a[0] as { prepaid?: boolean; alcoholCash?: boolean }),
+      setTarifs: () => bar.setTarifs(a[0] as { dual?: boolean; extra?: number; creditStd?: boolean }),
       take: () => bar.take(m(a[0]), item(a[1] as string), false, !!a[2]),
       setCredit: () => bar.setCredit(m(a[0]), a[1] as boolean),
       declare: () => bar.declare(a[0] as number, a[1] as 'cash'),
@@ -174,6 +191,7 @@ async function playSql(): Promise<unknown[]> {
     const w = who as Name, m = (x: unknown) => ids[x as string];
     const run: Record<string, () => Promise<unknown>> = {
       setAccount: () => { const s = a[0] as { prepaid?: boolean; alcoholCash?: boolean }; return fn(w, 'club_bar_set_account', { p_prepaid: s.prepaid ?? null, p_alcohol: s.alcoholCash ?? null }); },
+      setTarifs: () => { const s = a[0] as { dual?: boolean; extra?: number; creditStd?: boolean }; return fn(w, 'club_bar_set_tarifs', { p_dual: s.dual ?? null, p_extra: s.extra ?? null, p_credit_std: s.creditStd ?? null }); },
       take: () => fn(w, 'club_bar_take', { p_id: `30000000-0000-0000-0000-${String(++lineN).padStart(12, '0')}`, p_member: m(a[0]), p_item: ids[a[1] as string], ...(a[2] ? { p_paid: 'cash' } : {}) }),
       setCredit: () => fn(w, 'club_bar_set_credit', { p_member: m(a[0]), p_allowed: a[1] }),
       declare: () => fn(w, 'club_bar_declare', { p_amount: a[0], p_method: a[1] }),
@@ -216,9 +234,10 @@ describe('la démo et la base appliquent les mêmes règles', () => {
       await pg.query('insert into auth.users (id, email) values ($1, $2)', [uid(i), `${i}@exemple.test`]);
       ids[name] = (await pg.query<{ id: string }>('insert into club_members (user_id, name, role, treasurer) values ($1, $2, $3, $4) returning id', [uid(i), name, ...ROLE[name]])).rows[0].id;
     }
-    for (const f of ['008_club_bar_online.sql', '010_club_bar_account.sql']) await pg.exec(file(f));
+    ids.Papier = (await pg.query<{ id: string }>(`insert into club_members (name) values ('Papier') returning id`)).rows[0].id;
+    for (const f of ['008_club_bar_online.sql', '010_club_bar_account.sql', '011_club_bar_tarifs.sql']) await pg.exec(file(f));
     ids.cafe = (await pg.query<{ id: string }>(`insert into club_bar_items (name, price, sort) values ('Café', 50, 1) returning id`)).rows[0].id;
-    ids.beer = (await pg.query<{ id: string }>(`insert into club_bar_items (name, price, sort, alcohol) values ('Bière', 200, 2, true) returning id`)).rows[0].id;
+    ids.beer = (await pg.query<{ id: string }>(`insert into club_bar_items (name, price, sort, alcohol, price_std) values ('Bière', 200, 2, true, 350) returning id`)).rows[0].id;
     await pg.query('update club_bar_settings set online = true');
   });
 
@@ -230,10 +249,13 @@ describe('la démo et la base appliquent les mêmes règles', () => {
     expect(fromDemo).toEqual([
       'accepté', BLOCKED.alcohol, 'accepté', 'accepté', 'accepté', BLOCKED.closed, 'accepté', 'accepté', 'accepté', 750, 'accepté',
       'accepté', 'accepté', 'accepté', 'Tu n\'as pas d\'avance à rembourser.', 700, 'Pas d\'avance à rembourser.', 'accepté', 'accepté', 'accepté', 'La recharge commence à 1 €.', 'accepté', 'accepté',
+      'accepté', 'accepté', 'accepté', 'accepté', 'Action réservée aux gestionnaires et à la trésorerie.', 'accepté', BLOCKED.closed, 'accepté', 'accepté', 'accepté', BLOCKED.closed, 'accepté', 'accepté',
     ]);
     expect(fromDemo).toContain(BLOCKED.alcohol);
     expect(fromDemo).toContain(BLOCKED.closed);
 
+    // Les prix notés pour Papier : 200 (un seul tarif), 350 (prix à part), 150 puis 120 (supplément de 1 € puis de 0,70 €).
+    expect(db.lines.filter(l => l.member_id === 'm9').map(l => l.price)).toEqual([200, 350, 150, 120, 120]);
     for (const who of ['Alice', 'Bob'] as const) {
       const [{ b }] = (await pg.query<{ b: number }>('select paid - taken as b from club_bar_slates($1)', [ids[who]])).rows;
       expect(b).toBe(bal(who));

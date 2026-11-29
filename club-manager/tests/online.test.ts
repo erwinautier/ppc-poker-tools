@@ -450,3 +450,33 @@ describe('recharger son compte par carte (010)', () => {
     expect(await said(bar.payOnline())).toMatch(/Rien à payer/);
   });
 });
+
+// Enfin : le script 011, le QR code de paiement d'un adhérent sans compte.
+describe('payer avec son QR code (011)', () => {
+  beforeAll(async () => { await db.exec(readFileSync(new URL('../supabase/011_club_bar_tarifs.sql', import.meta.url), 'utf8')); });
+  beforeEach(async () => { await root('update club_bar_settings set online = true, prepaid = false'); });
+
+  it('sans compte : la clé suffit, la fonction serveur ouvre le paiement, l\'avis solde l\'ardoise', async () => {
+    const [{ id: paper }] = await root<{ id: string }>(`insert into club_members (name) values ('Papier') returning id`);
+    ids.paper = paper;
+    await login('director');
+    const key = await bar.paylinkCreate(paper);
+    await drink('paper', 300);
+    await api.signOut();
+    // Le navigateur du QR code n'a que la clé publique.
+    const link = (body: object) => relay(`${BASE}/functions/v1/bar-pay`, { method: 'POST', headers: { authorization: 'Bearer cle-publique', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'link', ...body }) }).then(r => r.json()) as Promise<{ url?: string; amount?: number; error?: string }>;
+    expect(await link({ key: 'pas-une-cle' })).toEqual({ error: 'Ce QR code n\'est pas valable.' });
+    expect(await link({ key: 'f'.repeat(64) })).toEqual({ error: expect.stringMatching(/plus valable/) });
+    expect(await link({ key })).toEqual({ url: `https://www.helloasso-sandbox.com/checkout/${lastIntent()}`, amount: 300 });
+    const sent = HA.intents.get(lastIntent())!.body;
+    // Ni e-mail (HelloAsso le demande), ni clé chez HelloAsso.
+    expect(sent.payer).toBeUndefined();
+    expect(JSON.stringify(sent)).not.toContain(key);
+    expect(sent.returnUrl).toBe('https://www.penthievre-poker-club.fr/club/?ha=lien');
+    expect(await link({ key, amount: 1000 })).toEqual({ error: expect.stringMatching(/recharge du compte n'est pas ouverte/) });
+    HA.intents.get(lastIntent())!.paid = true;
+    expect(await hook({ metadata: { checkout: (await checkoutOf(lastIntent())).id } })).toEqual({ status: 'paid' });
+    expect((await bar.paylinkInfo(key)).slate).toMatchObject({ taken: 300, paid: 300 });
+    expect(haReturn('?ha=lien&checkoutIntentId=12&code=succeeded')).toEqual({ id: '12', kind: 'paid', link: true });
+  });
+});

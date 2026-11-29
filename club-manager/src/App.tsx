@@ -7,6 +7,7 @@ import { haReturn, todo } from './lib/bar';
 import { BarReminder } from './components/BarReminder';
 import { BarPage } from './pages/Bar';
 import { BarCounter } from './pages/BarCounter';
+import { PayLinkPage } from './pages/PayLink';
 import type { DemoRole } from './lib/demoApi';
 import { useRoute } from './lib/router';
 import { Empty, Icon, Loading, UiProvider, useConfirm, type IconName } from './components/ui';
@@ -72,11 +73,13 @@ function Shell() {
   function page() {
     // Sans compte validé : seules la connexion et la page d'un tournoi (liens de « Rejoindre »)
     // restent ouvertes ; l'horloge grand écran et la tablette du comptoir passent plus haut.
+    // Le QR code de paiement d'un non-premium : sa clé suffit, sans compte (011).
+    if (a === 'payer' && b) return <PayLinkPage key={b} k={b} />;
     if (club.account !== 'ok' && a !== 'compte' && !(a === 't' && b && c !== 'modifier')) {
       // Retour de HelloAsso sans session : la fenêtre que l'appli installée (iPhone surtout)
       // ouvre pour le paiement. Le paiement est confirmé au serveur par HelloAsso lui-même.
       const back = haReturn(location.search);
-      return back ? <HaBack kind={back.kind} /> : <MembersOnly />;
+      return back ? <HaBack kind={back.kind} link={!!back.link} /> : <MembersOnly />;
     }
     const staffOnly = (node: React.ReactNode) => club.isStaff ? node : <Forbidden />;
     const adminOnly = (node: React.ReactNode) => club.isAdmin ? node : <Forbidden who="administrateurs" />;
@@ -105,14 +108,17 @@ const HA_BACK = {
 } as const;
 
 /** Retour de HelloAsso là où l'on n'est pas connecté : on dit quoi faire, sans cadenas. */
-function HaBack({ kind }: { kind: keyof typeof HA_BACK }) {
+function HaBack({ kind, link }: { kind: keyof typeof HA_BACK; link: boolean }) {
   const [title, text] = HA_BACK[kind];
   return (
     <Empty title={title}>
       <div className="stack" style={{ gap: 10, justifyItems: 'center', maxWidth: 460 }}>
-        <p>{text}</p>
-        <p className="muted">Tu viens de l'appli installée sur ton téléphone ? Ferme cette fenêtre (« OK » ou « Terminé », en haut) pour y revenir.</p>
-        <a className="btn" href="#/compte">Me connecter ici</a>
+        {/* Payé avec un QR code (sans compte) : il n'y a pas d'appli où revenir. */}
+        {link ? <p>{kind === 'paid' ? 'HelloAsso le confirme au club, et ton ardoise est soldée, en général en quelques secondes. Pour vérifier, rouvre ton QR code.' : text}</p> : <>
+          <p>{text}</p>
+          <p className="muted">Tu viens de l'appli installée sur ton téléphone ? Ferme cette fenêtre (« OK » ou « Terminé », en haut) pour y revenir.</p>
+          <a className="btn" href="#/compte">Me connecter ici</a>
+        </>}
       </div>
     </Empty>
   );

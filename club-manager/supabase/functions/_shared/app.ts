@@ -24,6 +24,7 @@ export interface Deps {
 export const DEFAULT_SITE = 'https://www.penthievre-poker-club.fr';
 const ITEM = { slate: 'Buvette du club : règlement de l\'ardoise', topup: 'Buvette du club : recharge du compte' } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KEY = /^[0-9a-f]{64}$/;
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -77,6 +78,8 @@ function setup(deps: Deps) {
     find: (q: { p_id?: string; p_ha?: number }) => call<Checkout | null>(admin, 'club_bar_checkout_find', q),
     attach: (id: string, ha: number) => call<void>(admin, 'club_bar_checkout_attach', { p_id: id, p_ha: ha }),
     paid: (id: string, order: number) => call<unknown>(admin, 'club_bar_checkout_paid', { p_id: id, p_order: order }),
+    // Le QR code d'un non-premium : la base vérifie la clé ; ouvert seulement avec la clé de service.
+    openByKey: (key: string, amount: number | null) => call<{ id: string; amount: number; kind?: 'slate' | 'topup' }>(admin, 'club_bar_checkout_open_key', { p_key: key, ...(amount === null ? {} : { p_amount: amount }) }),
   };
 }
 type Setup = NonNullable<ReturnType<typeof setup>>;
@@ -103,7 +106,8 @@ function failure(e: unknown): Response {
 /**
  * bar-pay : { action: 'start' } rend l'adresse de la page HelloAsso pour régler l'ardoise,
  * { action: 'start', amount } pour recharger le compte de ce montant (en centimes, contrôlé par la base) ;
- * { action: 'confirm', checkoutIntentId } dit si c'est payé.
+ * { action: 'confirm', checkoutIntentId } dit si c'est payé ;
+ * { action: 'link', key } : la même chose depuis le QR code d'un adhérent sans compte (non premium).
  */
 export async function pay(req: Request, deps: Deps): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -112,12 +116,25 @@ export async function pay(req: Request, deps: Deps): Promise<Response> {
   if (!s) return reply({ error: 'Le paiement en ligne n\'est pas encore configuré sur le serveur.' }, 503);
   const authorization = req.headers.get('authorization') ?? '';
   if (!/^Bearer \S+$/.test(authorization)) return reply({ error: 'Connecte-toi pour payer.' }, 401);
-  const body = await req.json().catch(() => ({})) as { action?: unknown; checkoutIntentId?: unknown; amount?: unknown };
+  const body = await req.json().catch(() => ({})) as { action?: unknown; checkoutIntentId?: unknown; amount?: unknown; key?: unknown };
   const user = s.user(authorization);
+  const topup = body.amount === undefined || body.amount === null ? null : Number(body.amount);
+  if (topup !== null && !Number.isSafeInteger(topup)) return reply({ error: 'Montant invalide.' }, 400);
   try {
+    if (body.action === 'link') {
+      const key = typeof body.key === 'string' ? body.key : '';
+      if (!KEY.test(key)) return reply({ error: 'Ce QR code n\'est pas valable.' }, 400);
+      const c = await s.openByKey(key, topup);
+      const site = siteFor(req.headers.get('origin'), s.sites);
+      // Pas d'e-mail connu : HelloAsso le demande. La clé ne part jamais chez HelloAsso.
+      const r = await s.ha.open({
+        amount: c.amount, itemName: ITEM[c.kind ?? 'slate'], email: null, metadata: { checkout: c.id },
+        returnUrl: `${site}/club/?ha=lien`, backUrl: `${site}/club/?ha=retour`, errorUrl: `${site}/club/?ha=erreur`,
+      });
+      await s.attach(c.id, r.id);
+      return reply({ url: r.redirectUrl, amount: c.amount });
+    }
     if (body.action === 'start') {
-      const topup = body.amount === undefined || body.amount === null ? null : Number(body.amount);
-      if (topup !== null && !Number.isSafeInteger(topup)) return reply({ error: 'Montant invalide.' }, 400);
       // Sans montant, aucun argument : la base d'avant le script 010 ne connaît que cette forme.
       const c = await call<{ id: string; amount: number; kind?: 'slate' | 'topup' }>(user, 'club_bar_checkout_open', topup === null ? undefined : { p_amount: topup });
       // Pour pré-remplir la page HelloAsso et y envoyer le reçu ; facultatif.

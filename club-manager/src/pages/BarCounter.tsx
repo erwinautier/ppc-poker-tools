@@ -57,18 +57,20 @@ export function BarCounter() {
         {items.length === 0 ? <Empty title="Aucun produit">Un gestionnaire les ajoute dans Buvette, Tarifs et réglages.</Empty> : (
           <table className="countertable">
             <thead>
-              <tr><th scope="col">Nom</th>{items.map(i => <th scope="col" key={i.id}><span aria-hidden="true">{i.emoji}</span><b>{i.name}</b><em>{b.money(i.price)}</em></th>)}</tr>
+              <tr><th scope="col">Nom</th>{items.map(i => <th scope="col" key={i.id}><span aria-hidden="true">{i.emoji}</span><b>{i.name}</b><em>{b.money(i.price)}{d.dual && <> · {b.money(b.priceFor(i, false, true, d.extra))}</>}</em></th>)}</tr>
             </thead>
             <tbody>
               {people.map(p => (
                 <tr key={p.id}>
-                  <th scope="row">{p.name}</th>
+                  <th scope="row">{p.name}{d.dual && p.premium === false && <small className="counterstd">non premium</small>}</th>
                   {items.map(i => {
                     const k = `${p.id}/${i.id}`, n = t.get(k) ?? 0;
+                    // Le prix qui sera noté (la base fait le même calcul) : pour l'annonce.
+                    const priced = { ...i, price: b.priceFor(i, p.premium !== false, !!d.dual, d.extra) };
                     return (
                       <td key={i.id}>
                         <button className={`cell ${n ? 'on' : ''} ${hit === k ? 'hit' : ''}`} aria-label={`${p.name}, ${i.name}, ${n} ce soir. Ajouter`}
-                          onClick={() => { setHit(''); requestAnimationFrame(() => setHit(k)); void take(p.id, i, guest, p.name, paid); setGuest(false); setPaid(false); }}>
+                          onClick={() => { setHit(''); requestAnimationFrame(() => setHit(k)); void take(p.id, priced, guest, p.name, paid); setGuest(false); setPaid(false); }}>
                           {n > 0 ? <Marks n={n} /> : <Icon name="plus" size={16} />}
                         </button>
                       </td>

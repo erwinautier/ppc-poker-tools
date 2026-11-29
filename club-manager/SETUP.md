@@ -49,7 +49,7 @@ apparaît alors pour les adhérents. Ensuite, dans l'application :
 
 Sans ce script, l'application marche comme avant. Si tu relances `001_club.sql`, relance
 ensuite `002_club_accounts.sql`, `003_club_bar.sql`, `004_club_hu.sql`, `006_club_join_page.sql`,
-`008_club_bar_online.sql` puis `010_club_bar_account.sql`.
+`008_club_bar_online.sql`, `010_club_bar_account.sql` puis `011_club_bar_tarifs.sql`.
 
 ## 2 quater. Jouer des tournois heads-up
 
@@ -171,7 +171,8 @@ propre carte, pour 1 €) ; au retour, l'ardoise est soldée et le paiement appa
 page avant le retour, l'avis de HelloAsso solde l'ardoise quand même.
 
 Sans ce script ni ces fonctions, la buvette marche comme avant (espèces, virement). Si tu
-relances `003_club_bar.sql`, relance ensuite `008_club_bar_online.sql`, puis `010_club_bar_account.sql`.
+relances `003_club_bar.sql`, relance ensuite `008_club_bar_online.sql`, `010_club_bar_account.sql`, puis
+`011_club_bar_tarifs.sql`.
 
 ## 2 nonies. Le compte buvette : prépayé, payé tout de suite, ou ardoise
 
@@ -205,6 +206,31 @@ devront être payées tout de suite ou couvertes par son solde. Personne ne le f
 
 Pour la recharge par carte, redéploie aussi les deux fonctions serveur (commandes de la
 section précédente) une fois le script exécuté.
+
+## 2 decies. Non-premium : deux tarifs, ardoise, QR code de paiement
+
+Exécute `supabase/010_club_bar_account.sql` d'abord, puis `supabase/011_club_bar_tarifs.sql`. Il
+est compatible avec la version en ligne de l'application : il peut passer avant la mise en
+ligne. Le bilan affiche `double_tarification = false`, `supplement_centimes = 100`,
+`ardoise_non_premium = true`, `fonctions = 5` et `versions_uniques = 4`. Si tu relances 003,
+008 ou 010, relance 011 ensuite.
+
+Un **non-premium** est un adhérent dont la fiche n'est pas reliée à un compte de
+l'application. Dans **Buvette > Tarifs et réglages > Non-premium** (gestionnaires,
+administrateurs, trésorerie) :
+
+- **Double tarification** : cochée, les non-premium paient le prix non premium de chaque
+  produit (champ « Prix non premium », crayon d'un produit) ou, à défaut, le prix premium
+  plus le **supplément** (1 € au départ). Décochée, tout le monde paie le prix premium. La
+  tablette du comptoir affiche les deux prix et marque les non-premium.
+- **Ardoise pour les non-premium** : la règle générale. Au cas par cas, dans la fiche de
+  chacun (**Suivi**, son nom) : « Ardoise permise », puis « Revenir à la règle générale ».
+
+**QR code de paiement** : **Suivi > QR codes de paiement** (ou la fiche d'un non-premium).
+Il ouvre une page qui ne montre que l'ardoise de la personne, ses dernières consos, et le
+paiement par carte (HelloAsso, dès que le paiement par carte est activé). À envoyer par
+WhatsApp ou à imprimer ; il n'est montré qu'une fois, un nouveau remplace l'ancien, et on
+peut le retirer. Pour le paiement par carte du QR code, redéploie `bar-pay` (section 2 octies).
 
 ## 3. Autoriser le lien « mot de passe oublié »
 
@@ -272,3 +298,4 @@ Le paiement par carte y est vérifié de bout en bout (base, fonctions serveur, 
 avec un faux HelloAsso : `tests/online.test.ts`. Aucun appel ne sort de la machine.
 Le compte buvette (010) : `tests/accountsql.test.ts` pour la base, `tests/account.test.ts`
 pour la démo, avec un même scénario joué des deux côtés (mêmes refus, mêmes soldes, même journal).
+Les tarifs et le QR code (011) : `tests/tarifsql.test.ts`, le même scénario, et `tests/online.test.ts`.
