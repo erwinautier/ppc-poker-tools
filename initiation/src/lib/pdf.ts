@@ -6,6 +6,7 @@ import { jsPDF } from 'jspdf';
 import type { Fiche, FicheBlock, Lesson } from '../content/types';
 import { type Term, altOf } from '../content/lexique';
 import { labelForId } from '../content/labels';
+import { type Niveau, ROPTA_VERSION, type Serie } from '../content/reglement';
 import { cards as parseCards, rankLabel } from './cards';
 import { type DA, getDA, logoFile } from '../../../shared/ppc-da.js';
 
@@ -226,13 +227,20 @@ function stripe(doc: jsPDF, x: number, y: number, w: number, h: number) {
   FRISE.forEach((c, i) => { doc.setFillColor(...c); doc.rect(x + (i * w) / FRISE.length, y, w / FRISE.length, h, 'F'); });
 }
 
-function footers(doc: jsPDF, parcours: 'initiation' | 'exploration' = 'initiation') {
+type PdfParcours = 'initiation' | 'exploration' | 'reglement';
+const FOOTER: Record<PdfParcours, string> = {
+  initiation: 'Penthièvre Poker Club · Initiation au No Limit Hold’em',
+  exploration: 'Penthièvre Poker Club · Exploration, niveau 2',
+  reglement: 'Penthièvre Poker Club · Connaître le règlement (ROPTA)',
+};
+
+function footers(doc: jsPDF, parcours: PdfParcours = 'initiation') {
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
     stripe(doc, M, H - 7, CW, 1.6);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
-    doc.text(latin(parcours === 'exploration' ? 'Penthièvre Poker Club · Exploration, niveau 2' : 'Penthièvre Poker Club · Initiation au No Limit Hold’em'), M, H - 9);
+    doc.text(latin(FOOTER[parcours]), M, H - 9);
     doc.text(`${i} / ${n}`, W - M, H - 9, { align: 'right' });
   }
 }
@@ -291,10 +299,46 @@ export async function downloadAllFiches(items: { lesson: Lesson; moduleTitle: st
   doc.save(parcours === 'exploration' ? 'PPC-Exploration-Toutes-les-fiches.pdf' : 'PPC-Initiation-Toutes-les-fiches.pdf');
 }
 
+// ── Mémo du règlement ──────────────────────────────────────────────────────
+
+/** Les règles à retenir d'un niveau du parcours « Connaître le règlement », série par série. */
+export async function downloadMemoReglement(niveau: Niveau, series: Serie[]) {
+  choosePalette();
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const wr = new Writer(doc);
+  await header(wr, `MÉMO DU RÈGLEMENT · NIVEAU ${niveau.id}`, niveau.title, `${niveau.sub}. D’après le ${ROPTA_VERSION}.`);
+  for (const s of series) {
+    wr.section(`Série ${s.code} · ${s.title}`);
+    block(wr, { kind: 'table', head: ['À retenir', 'Article'], rows: s.questions.map(q => [q.rule, q.refs.map(r => `§${r}`).join(', ')]), widths: [5, 1] });
+  }
+  wr.section('Bon à savoir');
+  wr.para('Le ROPTA est le règlement conseillé par la FFPA pour les tournois en association, sans croupier. Un directeur de tournoi peut l’adapter dans un règlement maison, à condition de l’annoncer aux joueurs. Sa décision est définitive.', M, CW);
+  footers(doc, 'reglement');
+  doc.save(`PPC-Reglement-Niveau-${niveau.id}-${slug(niveau.title)}.pdf`);
+}
+
 // ── Attestation ────────────────────────────────────────────────────────────
 
-export async function downloadAttestation(name: string, avg: number, parcours: 'initiation' | 'exploration' = 'initiation') {
-  const ex = parcours === 'exploration';
+const ATTESTATION: Record<PdfParcours, { title: string; sub: string; done: string; topics: string; file: string }> = {
+  initiation: {
+    title: 'ATTESTATION D’INITIATION', sub: 'au No Limit Texas Hold’em', file: 'Initiation',
+    done: 'pour avoir validé les 19 leçons du parcours d’initiation',
+    topics: 'Le but du jeu · Les combinaisons · Le déroulement d’une main · Le préflop · Le postflop · Repères et vocabulaire',
+  },
+  exploration: {
+    title: 'ATTESTATION EXPLORATION', sub: 'No Limit Texas Hold’em · niveau 2', file: 'Exploration',
+    done: 'pour avoir validé les 14 leçons du parcours Exploration',
+    topics: 'Parler poker · Les chiffres qui comptent · Penser en ranges · Sizing : les maths',
+  },
+  reglement: {
+    title: 'ATTESTATION « CONNAÎT LE RÈGLEMENT »', sub: 'Règlement officiel du poker de tournoi en association (ROPTA)', file: 'Reglement',
+    done: 'pour avoir validé les 12 séries du parcours Connaître le règlement',
+    topics: 'Le joueur · Le joueur averti · L’arbitre de table · Le directeur de tournoi',
+  },
+};
+
+export async function downloadAttestation(name: string, avg: number, parcours: PdfParcours = 'initiation') {
+  const a = ATTESTATION[parcours];
   choosePalette();
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
   const w = 297, h = 210;
@@ -309,13 +353,13 @@ export async function downloadAttestation(name: string, avg: number, parcours: '
     doc.text(latin(s), w / 2, y, { align: 'center' });
   };
   c('PENTHIÈVRE POKER CLUB', 64, 11, 'bold', MUTED);
-  c(ex ? 'ATTESTATION EXPLORATION' : 'ATTESTATION D’INITIATION', 80, 28, 'bold', PRUNE);
-  c(ex ? 'No Limit Texas Hold’em · niveau 2' : 'au No Limit Texas Hold’em', 91, 16, 'normal', MUTED);
+  c(a.title, 80, 28, 'bold', PRUNE);
+  c(a.sub, 91, 16, 'normal', MUTED);
   c('décernée à', 108, 12, 'italic', MUTED);
   c(name || '________________________', 123, 26, 'bold', ACCENT);
   doc.setDrawColor(...OR); doc.setLineWidth(0.6); doc.line(w / 2 - 60, 128, w / 2 + 60, 128);
-  c(ex ? `pour avoir validé les 14 leçons du parcours Exploration (score moyen : ${Math.round(avg * 100)} %).` : `pour avoir validé les 19 leçons du parcours d’initiation (score moyen : ${Math.round(avg * 100)} %).`, 138, 12);
-  c(ex ? 'Parler poker · Les chiffres qui comptent · Penser en ranges · Sizing : les maths' : 'Le but du jeu · Les combinaisons · Le déroulement d’une main · Le préflop · Le postflop · Repères et vocabulaire', 148, 9.5, 'normal', MUTED);
+  c(`${a.done} (score moyen : ${Math.round(avg * 100)} %).`, 138, 12);
+  c(a.topics, 148, 9.5, 'normal', MUTED);
   c(`Le ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 172, 11);
-  doc.save(`PPC-Attestation-${ex ? 'Exploration' : 'Initiation'}${name ? '-' + slug(name) : ''}.pdf`);
+  doc.save(`PPC-Attestation-${a.file}${name ? '-' + slug(name) : ''}.pdf`);
 }

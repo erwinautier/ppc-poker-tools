@@ -314,3 +314,17 @@ input[type=range] { width: 100%; accent-color: var(--primary); }
 .rgrid .hgrid div, .rgrid .hgrid .pair { background: var(--border); }
 .rgrid .hgrid .rga { background: var(--ppc-or); }
 .rgrid .hgrid .rgb { background: var(--ppc-turquoise); }
+
+/* ── Connaître le règlement ─────────────────────────────────────────────── */
+.rg-label { font-size: 0.72rem; color: var(--signature); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: -6px; }
+.rg-situation { font-size: 0.98rem; line-height: 1.55; }
+.rg-scene { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.rg-refs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rg-ref { font-size: 0.74rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: var(--gold-bg); color: var(--ppc-or); }
+.rg-niveau-sub { padding: 0 14px 10px 46px; margin-top: -6px; }
+.rg-score { align-items: center; text-align: center; }
+.rg-score.ok { border-color: var(--success); }
+.rg-score-n { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+.rg-score.ok .rg-score-n { color: var(--success); }
+.rg-score-n span { font-size: 1.2rem; color: var(--text-muted); }
+.lesson-row .num.ko { background: var(--danger-bg); color: var(--danger); }

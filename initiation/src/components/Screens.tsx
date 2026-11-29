@@ -8,6 +8,8 @@ import { PHASE_LABEL, getStore, isValidated, lessonProgress, resetAll, setLastPa
 import { go } from '../lib/router';
 import { signIn, signOut, useAccess, useUser, messageOf } from '../lib/account';
 import { flushCloud, retryCloud, useCloud } from '../lib/cloud';
+import { NIVEAUX } from '../content/reglement';
+import { ReglementCard, downloadMemo, memoUnlocked } from './Reglement';
 const pdf = () => import('../lib/pdf');
 
 const BASE = import.meta.env.BASE_URL;
@@ -66,6 +68,7 @@ export function Academie() {
           </button>
         );
       })}
+      <ReglementCard />
 
       {/* Seul accès interne à la page publique « Rejoindre le club » (rejoindre/), volontairement discret. */}
       <p className="muted center small">Envie de jouer en vrai ? <a href="/rejoindre/">Rejoindre le club</a></p>
@@ -178,21 +181,27 @@ const Padlock = () => (
   </svg>
 );
 
-/** À la place d'un parcours (ou d'une leçon) réservé aux adhérents. */
-export function MembersOnly() {
+const RESERVED = {
+  exploration: { title: 'Exploration', name: 'l’Exploration', what: 'L’Exploration (vocabulaire en VO, chiffres clés, ranges, sizing) est réservée' },
+  reglement: { title: 'Connaître le règlement', name: 'le parcours règlement', what: '« Connaître le règlement » (le règlement des tournois en situations) est réservé' },
+};
+
+/** À la place d'un parcours (ou d'une leçon, d'une série) réservé aux adhérents. */
+export function MembersOnly({ what = 'exploration' }: { what?: keyof typeof RESERVED }) {
   const access = useAccess();
+  const r = RESERVED[what];
   if (access === 'checking') return <p className="muted center">Vérification de ton compte…</p>;
   const pending = access === 'pending' || access === 'refused';
   return (
     <div className="stack">
-      <Header title="Exploration" sub="Parcours réservé aux adhérents" />
+      <Header title={r.title} sub="Parcours réservé aux adhérents" />
       <div className="card stack center" style={{ alignItems: 'center' }}>
         <span className="pc-lock static" aria-hidden="true"><Padlock /></span>
         <h3>Réservé aux adhérents du club</h3>
         <p className="muted">{pending
-          ? access === 'refused' ? 'Ton compte n’est pas validé par le club. Pour toute question, écris au bureau.' : 'Ton compte attend la validation du bureau : l’Exploration s’ouvrira dès qu’il sera validé.'
+          ? access === 'refused' ? 'Ton compte n’est pas validé par le club. Pour toute question, écris au bureau.' : `Ton compte attend la validation du bureau : ${r.name} s’ouvrira dès qu’il sera validé.`
           : access === 'unknown' ? 'Impossible de vérifier ton compte pour l’instant. Réessaie dans un moment.'
-          : 'L’Exploration (vocabulaire en VO, chiffres clés, ranges, sizing) est réservée aux adhérents du Penthièvre Poker Club. Connecte-toi avec ton compte du club.'}</p>
+          : `${r.what} aux adhérents du Penthièvre Poker Club. Connecte-toi avec ton compte du club.`}</p>
       </div>
       {!pending && access !== 'unknown' && <AccountBox start />}
       <p className="muted center small">Pas encore adhérent ? <a href="/rejoindre/">Rejoindre le club</a> · L’Initiation reste ouverte à tous : <a href="#/" onClick={e => { e.preventDefault(); go({ name: 'academie' }); }}>retour à l’Académie</a></p>
@@ -201,7 +210,7 @@ export function MembersOnly() {
 }
 
 /** Une ligne en bas d'un parcours : où est gardée la progression. */
-function SavedLine() {
+export function SavedLine() {
   const user = useUser();
   const c = useCloud();
   if (user === undefined) return null;
@@ -359,13 +368,14 @@ export function Lexique() {
 export function Fiches() {
   const store = useStore();
   const [busy, setBusy] = useState<number | string | null>(null);
-  const total = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.length, 0);
-  const nAvail = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.filter(l => store.lessons[l.id]?.bilanSeen).length, 0);
+  const memos = NIVEAUX.filter(n => memoUnlocked(store, n.id));
+  const total = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.length, 0) + NIVEAUX.length;
+  const nAvail = ORDER.reduce((a, id) => a + PARCOURS[id].lessons.filter(l => store.lessons[l.id]?.bilanSeen).length, 0) + memos.length;
   const item = (l: Lesson) => ({ lesson: l, moduleTitle: moduleOf(l).title, terms: termsOfLesson(l.id) });
   return (
     <div className="stack">
       <Header title="Mes fiches" sub={`${nAvail} fiche${nAvail > 1 ? 's' : ''} disponible${nAvail > 1 ? 's' : ''} sur ${total}`} />
-      <p className="muted small">Une fiche se débloque dès que tu as vu le bilan de sa leçon.</p>
+      <p className="muted small">Une fiche se débloque dès que tu as vu le bilan de sa leçon. Pour le règlement, le mémo d’un niveau se débloque quand ses trois séries ont été jouées.</p>
       {ORDER.map(id => {
         const def = PARCOURS[id];
         const avail = def.lessons.filter(l => store.lessons[l.id]?.bilanSeen);
@@ -398,6 +408,26 @@ export function Fiches() {
           </div>
         );
       })}
+      <div className="stack" style={{ gap: 8 }}>
+        <h2 style={{ marginTop: 8 }}>Connaître le règlement</h2>
+        <div className="module">
+          {NIVEAUX.map(n => {
+            const ok = memoUnlocked(store, n.id);
+            return (
+              <div key={n.id} className="lesson-row" style={{ cursor: 'default', opacity: ok ? 1 : 0.5 }}>
+                <span className="num">{n.id}</span>
+                <div className="grow">
+                  <div className="title">Mémo du niveau {n.id} · {n.title}</div>
+                  <div className="obj">{ok ? 'Toutes les règles du niveau, avec leurs articles' : 'Disponible quand les trois séries du niveau ont été jouées'}</div>
+                </div>
+                {ok
+                  ? <button className="btn sm" disabled={busy !== null} onClick={async () => { setBusy(`memo-${n.id}`); try { await downloadMemo(n.id); } finally { setBusy(null); } }}>{busy === `memo-${n.id}` ? '…' : '⬇ PDF'}</button>
+                  : <button className="btn sm ghost" onClick={() => go({ name: 'reglement' })}>Ouvrir</button>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
