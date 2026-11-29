@@ -381,6 +381,9 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
 .modal .barstats > div { background: var(--surface2); }
 .barstats span { display: block; color: var(--text-muted); font-size: .76rem; }
 .barstats b { font-size: clamp(1rem, 4.4vw, 1.3rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barstats small { display: block; color: var(--text-muted); font-size: .72rem; margin-top: 2px; }
+.barstats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .barstats.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .barcol { min-width: 74px; text-align: right; }
 .tag.barlate::before { display: none; }
 .barh { font-size: .84rem; color: var(--text-muted); margin-bottom: 4px; }

@@ -2,7 +2,11 @@
  * Buvette : l'ardoise de chacun. Types, calculs et contrat commun à la vraie base
  * (cloudBar) et à la démo (demoBar). Montants en centimes : jamais d'arrondi sur de l'argent.
  */
-export interface BarItem { id: string; name: string; emoji: string; price: number; active: boolean; sort: number }
+export interface BarItem {
+  id: string; name: string; emoji: string; price: number; active: boolean; sort: number;
+  /** Boisson alcoolisée : jamais sur l'ardoise si la règle est activée (010). Absent avant le script 010. */
+  alcohol?: boolean;
+}
 
 /** Une consommation, ou une correction (item_id nul). Le prix est celui du moment. */
 export interface BarLine {
@@ -87,6 +91,92 @@ export interface BarData {
   queued: number;
   /** Paiement en ligne ; nul tant que le script 008 n'est pas exécuté. */
   online: Online | null;
+  /** Compte buvette (prépayé, ardoise fermée, remboursement, effacement) ; nul avant le script 010. */
+  account: Account | null;
+}
+
+// ── Compte buvette (010_club_bar_account.sql) ────────────────────────────────
+
+/** Demande de remboursement de l'avance. « current » : l'avance du moment (pour l'équipe). */
+export interface Refund { id: string; member_id: string; name: string; amount: number; asked_at: string | null; current?: number }
+/** Impayé depuis plus de N jours, proposé à l'effacement. */
+export interface WriteOff { member_id: string; name: string; amount: number; since: string }
+export interface Account {
+  /** Recharge du compte ouverte (prépaiement). */
+  prepaid: boolean;
+  /** Une boisson alcoolisée est payée tout de suite ou couverte par le solde. */
+  alcoholCash: boolean;
+  /** Effacement proposé au-delà de ce nombre de jours d'impayé ; 0 : jamais. */
+  writeoffDays: number;
+  /** L'ardoise de la personne connectée est permise. */
+  credit: boolean;
+  /** Sa demande de remboursement en cours. */
+  refund: Refund | null;
+  team: { closed: { member_id: string; by: string | null; at: string }[]; refunds: Refund[]; writeoffs: WriteOff[] } | null;
+}
+/** Le solde validé : positif, une avance ; négatif, une ardoise. */
+export const balanceOf = (s: RawSlate) => s.paid - s.taken;
+/** Ce que l'on peut consommer sans ardoise : les paiements déclarés comptent. */
+export const coverOf = (s: RawSlate) => s.paid + s.pending - s.taken;
+export type Block = 'closed' | 'alcohol' | null;
+/** Pourquoi cette conso ne peut pas aller sur l'ardoise (les mêmes règles que la base). */
+export function blocked(s: RawSlate, a: Account | null, item: BarItem): Block {
+  if (!a || item.price <= 0 || coverOf(s) >= item.price) return null;
+  if (!a.credit) return 'closed';
+  if (item.alcohol && a.alcoholCash) return 'alcohol';
+  return null;
+}
+export const BLOCKED: Record<Exclude<Block, null>, string> = {
+  closed: 'Ardoise fermée : paie tout de suite, ou recharge le compte.',
+  alcohol: 'Pas d\'alcool sur l\'ardoise : paie tout de suite, ou recharge le compte.',
+};
+/** Le refus de la base pour une conso qui devait être payée tout de suite. */
+export const needsPayNow = (message: string) => /paie tout de suite/.test(message);
+/** Recharge par carte : de 1 € à 200 €, comme la base. */
+export const TOPUP_MAX = 20_000;
+export const TOPUPS = [1000, 2000, 3000, 5000];
+export type RefundMethod = 'cash' | 'transfer';
+
+/** Une ligne du journal de la trésorerie : son effet sur le solde, et le solde après. */
+export type EntryKind = 'conso' | 'correction' | 'refund' | 'writeoff' | 'payment' | 'credit';
+export interface Entry {
+  at: string;
+  member_id: string | null;
+  name: string;
+  kind: EntryKind;
+  label: string;
+  method: PayMethod | null;
+  /** + crédite le solde, − le débite. */
+  amount: number;
+  status: 'ok' | 'cancelled' | PayStatus;
+  /** Solde de l'adhérent après l'opération (paiements validés seulement). */
+  balance: number | null;
+  by: string | null;
+  decided_by: string | null;
+}
+export interface Ledger {
+  entries: Entry[];
+  truncated: boolean;
+  /** Le moment présent : avances détenues et ardoises en cours. */
+  balances: { advances: number; advanceCount: number; debts: number; debtCount: number; pending: number };
+  /** Sur la période, par moyen de paiement. */
+  payments: { method: PayMethod; validated: number; pending: number; count: number }[];
+  refunds: { method: RefundMethod; amount: number; count: number }[];
+  sales: number;
+  writeoffs: number;
+  corrections: number;
+}
+export const KIND: Record<EntryKind, string> = { conso: 'Conso', correction: 'Correction', refund: 'Remboursement', writeoff: 'Ardoise effacée', payment: 'Paiement', credit: 'Ardoise' };
+const ENTRY_STATUS: Record<Entry['status'], string> = { ok: '', cancelled: 'Annulé', pending: 'À valider', validated: 'Validé', refused: 'Refusé' };
+export const entryStatus = (e: Entry) => ENTRY_STATUS[e.status];
+
+export function ledgerCsv(l: Ledger): string {
+  const cell = (x: string) => `"${x.replace(/"/g, '""')}"`;
+  const n = (c: number | null) => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
+  const at = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  return '\ufeff' + [['Date', 'Adhérent', 'Opération', 'Détail', 'Moyen', 'Montant', 'Statut', 'Solde après', 'Par', 'Validé par'].map(cell).join(';'),
+    ...l.entries.map(e => [cell(at(e.at)), cell(e.name), cell(KIND[e.kind]), cell(e.label), cell(e.method ? METHOD[e.method] : ''), n(e.amount), cell(entryStatus(e)),
+      n(e.balance), cell(e.by ?? ''), cell(e.decided_by ?? '')].join(';'))].join('\r\n');
 }
 
 /** Un paiement en ligne, vu par l'équipe : la trésorerie le marque comme vu. */
@@ -117,6 +207,12 @@ export function haReturn(search: string): { id: string | null; kind: 'paid' | 'b
 }
 /** Les paiements en ligne que la trésorerie n'a pas encore vus. */
 export const unseen = (d: BarData | null | undefined) => d?.validate ? d.online?.recent?.filter(p => !p.seen).length ?? 0 : 0;
+/** Ce que l'équipe a à traiter : paiements à valider, cartes à voir, remboursements, ardoises à effacer. */
+export function todo(d: BarData | null | undefined): number {
+  if (!d) return 0;
+  const team = d.account?.team;
+  return (d.validate ? (d.team?.pending.length ?? 0) + (team?.refunds.length ?? 0) : 0) + unseen(d) + (d.manage ? team?.writeoffs.length ?? 0 : 0);
+}
 
 /** Le comptoir : les noms, les produits, les traits de la soirée, et rien d'autre. */
 export interface Counter {
@@ -124,6 +220,8 @@ export interface Counter {
   people: { id: string; name: string }[];
   tally: { member_id: string; item_id: string; n: number }[];
   queued: number;
+  /** « Payé en espèces » possible (script 010). */
+  payNow: boolean;
 }
 export interface Kiosk { id: string; name: string; created_at: string; used_at: string | null }
 export interface ItemStat { label: string; count: number; amount: number; guests: number }
@@ -158,8 +256,9 @@ export function csv(list: Slate[]): string {
   const cell = (x: string) => `"${x.replace(/"/g, '""')}"`;
   const n = (c: number) => (c / 100).toFixed(2).replace('.', ',');
   const day = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('fr-FR') : '';
-  return '﻿' + [['Adhérent', 'Consommé', 'Payé', 'En attente', 'Reste dû', 'Impayé depuis'].map(cell).join(';'),
-    ...list.map(s => [cell(s.name), n(s.taken), n(s.paid), n(s.pending), n(s.due), cell(day(s.since))].join(';'))].join('\r\n');
+  // Avances et ardoises en colonnes séparées : la comptabilité les suit à part.
+  return '﻿' + [['Adhérent', 'Consommé', 'Payé', 'En attente', 'Avance', 'Ardoise', 'Impayé depuis'].map(cell).join(';'),
+    ...list.map(s => [cell(s.name), n(s.taken), n(s.paid), n(s.pending), n(Math.max(0, -s.due)), n(Math.max(0, s.due)), cell(day(s.since))].join(';'))].join('\r\n');
 }
 
 /** Opérations de la buvette. Les règles sont celles de 003_club_bar.sql. */
@@ -169,8 +268,8 @@ export interface BarApi {
   detail(memberId: string): Promise<{ lines: BarLine[]; payments: BarPayment[] }>;
   report(from: number): Promise<ItemStat[]>;
   counter(): Promise<Counter>;
-  /** Rend l'identifiant de la conso, et si elle attend le réseau. */
-  take(memberId: string, item: BarItem, guest?: boolean): Promise<{ id: string; queued: boolean }>;
+  /** Rend l'identifiant de la conso, et si elle attend le réseau. paid : payée tout de suite, en espèces. */
+  take(memberId: string, item: BarItem, guest?: boolean, paid?: boolean): Promise<{ id: string; queued: boolean }>;
   undo(lineId: string): Promise<void>;
   declare(amount: number, method: PayMethod): Promise<void>;
   withdraw(paymentId: string): Promise<void>;
@@ -181,16 +280,33 @@ export interface BarApi {
   adjust(memberId: string, amount: number, label: string): Promise<void>;
   remind(memberIds: string[]): Promise<number>;
   seen(): Promise<void>;
-  saveItem(item: Pick<BarItem, 'name' | 'emoji' | 'price' | 'active'> & { id?: string }): Promise<void>;
+  saveItem(item: Pick<BarItem, 'name' | 'emoji' | 'price' | 'active' | 'alcohol'> & { id?: string }): Promise<void>;
   moveItem(id: string, by: -1 | 1): Promise<void>;
   saveSettings(s: BarSettings): Promise<void>;
-  /** Ouvre un paiement par carte du montant de l'ardoise : l'adresse de la page HelloAsso, ou rien si c'est déjà payé (démo). */
-  payOnline(): Promise<string | null>;
+  /**
+   * Ouvre un paiement par carte : sans montant, celui de l'ardoise ; avec, une recharge du compte.
+   * Rend l'adresse de la page HelloAsso, ou rien si c'est déjà payé (démo).
+   */
+  payOnline(amount?: number): Promise<string | null>;
   /** Au retour de HelloAsso. */
   confirmOnline(checkoutIntentId: string): Promise<{ status: OnlineStatus; amount: number }>;
   setOnline(on: boolean): Promise<void>;
   /** La trésorerie a vu les paiements en ligne. */
   onlineSeen(): Promise<void>;
+  /** Recharge et règle de l'alcool : trésorerie et administrateurs. */
+  setAccount(s: { prepaid?: boolean; alcoholCash?: boolean }): Promise<void>;
+  /** Effacement des ardoises : 0, jamais. */
+  setWriteoff(days: number): Promise<void>;
+  /** Fermer ou rouvrir l'ardoise de quelqu'un. */
+  setCredit(memberId: string, allowed: boolean): Promise<void>;
+  /** Demander le remboursement de son avance : rend le montant. */
+  refundAsk(): Promise<number>;
+  refundCancel(): Promise<void>;
+  /** La trésorerie a rendu l'avance : rend le montant remboursé. */
+  refund(memberId: string, method: RefundMethod): Promise<number>;
+  /** Effacer l'impayé trop ancien (rend le montant), ou garder l'ardoise. */
+  writeoff(memberId: string, keep?: boolean): Promise<number>;
+  ledger(from: number, to: number): Promise<Ledger>;
   kiosks(): Promise<Kiosk[]>;
   /** Rend la clé, montrée une seule fois. */
   createKiosk(name: string): Promise<string>;

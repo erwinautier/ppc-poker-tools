@@ -102,7 +102,7 @@ describe('calculs', () => {
     expect(reminderText(slate('Alice'), db.settings)).toBe('Bonjour Alice, petit rappel de la buvette : ton ardoise est de 12,50\u00a0€, depuis le 15 novembre. Espèces dans la caisse, ou virement au club. Merci !');
     expect(reminderText(slate('Alice'), { ...db.settings, payInfo: '' })).toMatch(/novembre\. Merci !$/);
     people[3].name = 'Alice "A" ; X';
-    expect(csv([slate('Alice')]).split('\r\n')[1]).toBe('"Alice ""A"" ; X";12,50;0,00;0,00;12,50;"15/11/2026"');
+    expect(csv([slate('Alice')]).split('\r\n')[1]).toBe('"Alice ""A"" ; X";12,50;0,00;0,00;0,00;12,50;"15/11/2026"');
   });
 });
 
@@ -158,7 +158,7 @@ describe('qui peut quoi', () => {
     const c = await bar.counter();
     expect(c.tally).toEqual([{ member_id: 'Bob', item_id: 'cafe', n: 2 }]);
     expect(c.people.map(x => x.id)).toEqual(['Admin', 'Alice', 'Bob', 'Gest', 'Tres']);
-    expect(Object.keys(c).sort()).toEqual(['items', 'people', 'queued', 'tally']);
+    expect(Object.keys(c).sort()).toEqual(['items', 'payNow', 'people', 'queued', 'tally']);
     await bar.undo(id);
     expect((await bar.counter()).tally[0].n).toBe(1);
     await expect(bar.undo('vieux')).rejects.toThrow(/Introuvable/);

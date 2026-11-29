@@ -48,8 +48,8 @@ apparaît alors pour les adhérents. Ensuite, dans l'application :
    code avec la tablette. Le lien n'est montré qu'une fois ; on peut le retirer.
 
 Sans ce script, l'application marche comme avant. Si tu relances `001_club.sql`, relance
-ensuite `002_club_accounts.sql`, `003_club_bar.sql`, `004_club_hu.sql`, `006_club_join_page.sql` puis
-`008_club_bar_online.sql`.
+ensuite `002_club_accounts.sql`, `003_club_bar.sql`, `004_club_hu.sql`, `006_club_join_page.sql`,
+`008_club_bar_online.sql` puis `010_club_bar_account.sql`.
 
 ## 2 quater. Jouer des tournois heads-up
 
@@ -171,7 +171,40 @@ propre carte, pour 1 €) ; au retour, l'ardoise est soldée et le paiement appa
 page avant le retour, l'avis de HelloAsso solde l'ardoise quand même.
 
 Sans ce script ni ces fonctions, la buvette marche comme avant (espèces, virement). Si tu
-relances `003_club_bar.sql`, relance ensuite `008_club_bar_online.sql`.
+relances `003_club_bar.sql`, relance ensuite `008_club_bar_online.sql`, puis `010_club_bar_account.sql`.
+
+## 2 nonies. Le compte buvette : prépayé, payé tout de suite, ou ardoise
+
+Exécute `supabase/010_club_bar_account.sql` (après 003 et 008) **au moment de mettre en ligne
+la version de l'application qui va avec** : il remplace des fonctions dont l'application se
+sert (noter une conso, ouvrir un paiement par carte). Les anciens écrans continuent de marcher,
+mais c'est plus sûr ainsi. Le bilan affiche `recharge_ouverte = false`,
+`alcool_jamais_sur_ardoise = false`, `effacement_jours = 0`, `fonctions = 5` et
+`versions_uniques = 3`.
+
+Chaque adhérent a alors un **solde** : positif, c'est une avance ; négatif, une ardoise. Il paie
+comme il veut : d'avance (**Recharger**), tout de suite (**Payé en espèces**, sur son téléphone
+ou à la tablette du comptoir), ou plus tard (l'ardoise, permise par défaut). L'onglet devient
+**Mon solde**, et l'équipe a un onglet **Journal** (toutes les opérations, le solde après
+chacune, les encaissements par moyen de paiement, export pour la comptabilité).
+
+Dans **Buvette > Tarifs et réglages > Compte buvette**, tout part désactivé :
+
+- **Recharge du compte (prépaiement)** : la trésorerie ou un administrateur l'ouvre, une fois le
+  dispositif validé par le bureau. Avec le paiement par carte, la recharge va de 1 € à 200 €.
+  L'avance se rembourse en totalité sur demande (bouton « Me faire rembourser ») : la trésorerie
+  rend l'argent, puis l'enregistre dans **Suivi**.
+- **Alcool jamais sur l'ardoise** : coche d'abord « Boisson alcoolisée » sur les produits
+  concernés. Une boisson alcoolisée est alors payée tout de suite ou couverte par le solde.
+- **Effacer une ardoise impayée après N jours** (0 = jamais) : rien ne s'efface seul. Au-delà
+  du délai, **Suivi** propose l'effacement ; un gestionnaire, un administrateur ou la trésorerie
+  l'efface (le club renonce à la somme) ou garde l'ardoise.
+
+Pour **fermer l'ardoise** de quelqu'un : **Suivi**, son nom, « Ardoise permise ». Ses consos
+devront être payées tout de suite ou couvertes par son solde. Personne ne le fait pour soi.
+
+Pour la recharge par carte, redéploie aussi les deux fonctions serveur (commandes de la
+section précédente) une fois le script exécuté.
 
 ## 3. Autoriser le lien « mot de passe oublié »
 
@@ -237,3 +270,5 @@ npm --prefix club-manager test
 et les droits dans un vrai PostgreSQL embarqué (PGlite), sans toucher à Supabase.
 Le paiement par carte y est vérifié de bout en bout (base, fonctions serveur, application)
 avec un faux HelloAsso : `tests/online.test.ts`. Aucun appel ne sort de la machine.
+Le compte buvette (010) : `tests/accountsql.test.ts` pour la base, `tests/account.test.ts`
+pour la démo, avec un même scénario joué des deux côtés (mêmes refus, mêmes soldes, même journal).

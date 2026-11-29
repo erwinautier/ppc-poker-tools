@@ -2,7 +2,7 @@
  * Consos en attente de réseau. Chacune porte un identifiant créé sur l'appareil :
  * la renvoyer après une coupure ne la compte pas deux fois.
  */
-export interface Op { id: string; member_id: string; item_id: string; label: string; price: number; guest: boolean; at: string }
+export interface Op { id: string; member_id: string; item_id: string; label: string; price: number; guest: boolean; at: string; /** Payée tout de suite, en espèces. */ paid?: boolean }
 
 interface Deps {
   load(): Op[];

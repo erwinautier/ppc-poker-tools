@@ -25,6 +25,8 @@ export type Rpc =
   | 'club_bar_remind' | 'club_bar_seen' | 'club_bar_save_item' | 'club_bar_move_item' | 'club_bar_save_settings'
   | 'club_bar_kiosks' | 'club_bar_create_kiosk' | 'club_bar_revoke_kiosk'
   | 'club_bar_online' | 'club_bar_set_online' | 'club_bar_online_seen'
+  | 'club_bar_account' | 'club_bar_set_account' | 'club_bar_set_writeoff' | 'club_bar_set_credit' | 'club_bar_refund_ask' | 'club_bar_refund_cancel'
+  | 'club_bar_refund' | 'club_bar_writeoff' | 'club_bar_ledger'
   | 'club_save_join_faq';
 
 export interface Api {
