@@ -1,7 +1,17 @@
 {
   "buildCommand": "node build.mjs",
   "outputDirectory": "dist",
+  "headers": [
+    { "source": "/sw.js", "headers": [
+      { "key": "Cache-Control", "value": "no-cache" },
+      { "key": "Service-Worker-Allowed", "value": "/" }
+    ] },
+    { "source": "/manifest.webmanifest", "headers": [
+      { "key": "Content-Type", "value": "application/manifest+json" }
+    ] }
+  ],
   "rewrites": [
+    { "source": "/installer", "destination": "/installer/index.html" },
     { "source": "/rejoindre",  "destination": "/rejoindre/index.html" },
     { "source": "/editor",   "destination": "/editor/index.html" },
     { "source": "/editor/((?!assets/).*)", "destination": "/editor/index.html" },

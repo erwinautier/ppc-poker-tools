@@ -6,7 +6,10 @@
   <meta name="theme-color" content="#0B2238" />
   <title>PPC Poker Tools</title>
   <link rel="icon" type="image/png" href="logo-ppc-nuit.png" />
-  <link rel="apple-touch-icon" href="logo-ppc-nuit.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <!-- Appli installable sur téléphone (page d'aide : /installer) -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="PPC" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -320,6 +323,10 @@
       line-height: 1.6;
     }
     .signature { width: 96px; height: auto; display: block; opacity: 0.9; }
+    /* Lien « Installer l'appli » : inutile une fois l'appli installée */
+    .install-link { color: var(--ppc-or); font-weight: 700; text-decoration: none; }
+    .install-link:hover { text-decoration: underline; }
+    @media (display-mode: standalone) { .install-link { display: none; } }
 
     /* ── Retouches propres à la DA « Bleu nuit & or » ─────────────────────── */
     :root[data-da="nuit"] body {
@@ -510,6 +517,7 @@
     <div class="footer">
       <img src="logo-ppc-nuit-lunettes.png" alt="" class="signature only-nuit" loading="lazy" />
       <p>Les ranges créées dans l'éditeur sont disponibles directement dans le trainer et le calculateur.</p>
+      <p><a class="install-link" href="/installer">📲 Installer l'appli sur ton téléphone</a></p>
     </div>
 
   </div>
@@ -571,6 +579,10 @@
     subscribeAccess(apply);
     apply();
     refreshAccess();
+  </script>
+  <script>
+    // Service worker : rend l'appli installable sur téléphone (aucune mise en cache, voir /sw.js)
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   </script>
 </body>
 </html>
