@@ -16,6 +16,7 @@ export function BarCounter() {
   useBarRefresh(!!q.data, q.reload, kiosk ? 8_000 : 15_000);
   const [search, setSearch] = useState('');
   const [guest, setGuest] = useState(false);
+  const [paid, setPaid] = useState(false);
   const [hit, setHit] = useState('');
   const take = useTake(q.reload);
   const confirm = useConfirm();
@@ -45,11 +46,13 @@ export function BarCounter() {
         <Queued n={d.queued} />
         <input placeholder="Chercher un nom" aria-label="Chercher un nom" value={search} onChange={e => setSearch(e.target.value)} />
         {search && <button className="btn" onClick={() => setSearch('')}>Tous les noms</button>}
+        {d.payNow && <button className={`btn ${paid ? 'primary' : ''}`} aria-pressed={paid} onClick={() => setPaid(!paid)}>Payé en espèces</button>}
         <button className={`btn ${guest ? 'primary' : ''}`} aria-pressed={guest} onClick={() => setGuest(!guest)}>Pour un invité</button>
         {kiosk ? !isDemo && <button className="iconbtn" aria-label="Quitter le comptoir" onClick={leave}><Icon name="close" size={16} /></button>
           : <a className="btn ghost" href="#/buvette/suivi"><Icon name="close" />Quitter</a>}
       </header>
-      {guest && <p className="counterguest">Invité : touche la case de la personne qui l'invite, la conso ira sur son ardoise.</p>}
+      {guest && <p className="counterguest">Invité : touche la case de la personne qui l'invite, la conso ira sur son compte.</p>}
+      {paid && <p className="counterguest">Payé en espèces : la prochaine case touchée est notée payée. L'argent va dans la caisse.</p>}
       <div className="counterwrap">
         {items.length === 0 ? <Empty title="Aucun produit">Un gestionnaire les ajoute dans Buvette, Tarifs et réglages.</Empty> : (
           <table className="countertable">
@@ -65,7 +68,7 @@ export function BarCounter() {
                     return (
                       <td key={i.id}>
                         <button className={`cell ${n ? 'on' : ''} ${hit === k ? 'hit' : ''}`} aria-label={`${p.name}, ${i.name}, ${n} ce soir. Ajouter`}
-                          onClick={() => { setHit(''); requestAnimationFrame(() => setHit(k)); void take(p.id, i, guest, p.name); setGuest(false); }}>
+                          onClick={() => { setHit(''); requestAnimationFrame(() => setHit(k)); void take(p.id, i, guest, p.name, paid); setGuest(false); setPaid(false); }}>
                           {n > 0 ? <Marks n={n} /> : <Icon name="plus" size={16} />}
                         </button>
                       </td>

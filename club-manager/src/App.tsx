@@ -3,7 +3,7 @@ import { getDA, logoFile, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
 import { mountLock, rememberAccess, takeReturn, type Access } from '../../shared/ppc-acces.js';
 import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
-import { haReturn, unseen } from './lib/bar';
+import { haReturn, todo } from './lib/bar';
 import { BarReminder } from './components/BarReminder';
 import { BarPage } from './pages/Bar';
 import { BarCounter } from './pages/BarCounter';
@@ -143,7 +143,7 @@ function TopBar({ section }: { section: string }) {
   const { isStaff, me, user, pending } = useClub();
   const { data: d } = useBar();
   const showBar = !!d && !!me;
-  const barCount = (d?.validate ? d.team?.pending.length ?? 0 : 0) + unseen(d);
+  const barCount = todo(d);
   const member = useClub().account === 'ok';
   const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; tail?: string; desktop?: boolean }[] = !member ? [
     // Sans compte validé : le Club est sous cadenas, il ne reste que la connexion.

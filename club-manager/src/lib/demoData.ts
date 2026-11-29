@@ -181,7 +181,7 @@ function seedBar(members: Member[], now: number): BarDb {
   const DAY = 86_400_000, MIN = 60_000;
   const iso = (ms: number) => new Date(ms).toISOString();
   const items = ([['Café', '☕', 50], ['Thé', '🫖', 50], ['Eau', '💧', 50], ['Soda', '🥤', 150], ['Bière', '🍺', 200], ['Chips', '🥔', 100], ['Croque', '🥪', 250]] as const)
-    .map(([name, emoji, price], i) => ({ id: `demo-bar-${i + 1}`, name, emoji, price, active: true, sort: i + 1 }));
+    .map(([name, emoji, price], i) => ({ id: `demo-bar-${i + 1}`, name, emoji, price, active: true, sort: i + 1, alcohol: name === 'Bière' }));
   const db: BarDb = { items, lines: [], payments: [], reminders: [], settings: { ...DEFAULT_BAR }, kiosks: [{ id: 'demo-kiosk', name: 'Tablette du bar', created_at: iso(now - 40 * DAY), used_at: iso(now - 3 * DAY) }] };
   let n = 0;
   const evening = (days: number) => { const d = new Date(now - days * DAY); d.setHours(20, 30, 0, 0); return d.getTime(); };
@@ -212,5 +212,9 @@ function seedBar(members: Member[], now: number): BarDb {
   const me = members[3];
   for (let i = 0; i < 5; i++) take(me, evening(33) + i * 20 * MIN);
   db.reminders.push({ id: 'demo-reminder', member_id: me.id, amount: owed(me), by_member: members[1].id, created_at: iso(now - 2 * 3_600_000), seen_at: null });
+  // Le compte buvette (010) : deux avances, dont une à rembourser, et une ardoise fermée.
+  for (const [i, extra] of [[5, 2000], [6, 1500]] as const) pay(members[i], extra, 'validated', 2);
+  db.refunds = [{ id: 'demo-refund', member_id: members[6].id, amount: 1500, status: 'asked', method: null, asked_at: iso(now - DAY), done_at: null, done_by: null, line_id: null }];
+  db.credit = [{ id: 1, member_id: members[9].id, allowed: false, by_member: members[2].id, created_at: iso(now - 5 * DAY) }];
   return db;
 }

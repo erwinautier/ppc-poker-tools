@@ -299,9 +299,13 @@ describe('payer son ardoise par carte', () => {
     await drink('alice', 150); await drink('alice', 150);
     await login('alice');
     await bar.declare(100, 'cash');
-    const r = await (await relay(`${BASE}/functions/v1/bar-pay`, { method: 'POST', headers: { authorization: 'Bearer alice', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'start', amount: 1, totalAmount: 1 }) })).json() as { amount: number };
+    const start = (body: object) => relay(`${BASE}/functions/v1/bar-pay`, { method: 'POST', headers: { authorization: 'Bearer alice', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'start', ...body }) }).then(x => x.json()) as Promise<{ amount?: number; error?: string }>;
+    const r = await start({ totalAmount: 1, initialAmount: 1 });
     expect(r.amount).toBe(200);
     expect(HA.intents.get(lastIntent())!.body.totalAmount).toBe(200);
+    // Un montant choisi, c'est une recharge : la base d'avant le script 010 ne la connaît pas.
+    expect(await start({ amount: 1 })).toEqual({ error: expect.stringMatching(/pas encore installé/) });
+    expect(await start({ amount: 'beaucoup' })).toEqual({ error: 'Montant invalide.' });
   });
 
   it('refus clairs : désactivé, rien à payer, moins d\'1 €, trop de tentatives', async () => {
@@ -421,5 +425,28 @@ describe('démo', () => {
     d.lines.push({ ...d.lines[0], id: 'l2' });
     expect((await demo.load())!.online!.on).toBe(false);
     expect(await said(demo.payOnline())).toMatch(/pas activé/);
+  });
+});
+
+// En dernier : le script 010 installé, la recharge du compte par carte.
+describe('recharger son compte par carte (010)', () => {
+  beforeAll(async () => { await db.exec(readFileSync(new URL('../supabase/010_club_bar_account.sql', import.meta.url), 'utf8')); });
+  beforeEach(async () => { await root('update club_bar_settings set online = true, prepaid = false'); });
+
+  it('le montant choisi, contrôlé par la base, crédité une fois HelloAsso relu', async () => {
+    await login('alice');
+    expect(await said(bar.payOnline(2000))).toMatch(/recharge du compte n'est pas ouverte/);
+    await root('update club_bar_settings set prepaid = true');
+    for (const [a, m] of [[50, /commence à 1 €/], [25_000, /limitée à 200 €/]] as const) expect(await said(bar.payOnline(a))).toMatch(m);
+    await drink('alice', 150);
+    expect(await bar.payOnline(2000)).toBe(`https://www.helloasso-sandbox.com/checkout/${lastIntent()}`);
+    expect(HA.intents.get(lastIntent())!.body).toMatchObject({ totalAmount: 2000, itemName: 'Buvette du club : recharge du compte' });
+    HA.intents.get(lastIntent())!.paid = true;
+    expect(await bar.confirmOnline(String(lastIntent()))).toEqual({ status: 'paid', amount: 2000 });
+    // L'ardoise d'abord, le reste en avance.
+    const d = (await bar.load())!;
+    expect([d.slate.due, d.account?.prepaid]).toEqual([-1850, true]);
+    // Sans montant : toujours l'ardoise (ici, rien à payer).
+    expect(await said(bar.payOnline())).toMatch(/Rien à payer/);
   });
 });

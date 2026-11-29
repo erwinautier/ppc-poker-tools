@@ -22,7 +22,7 @@ export interface Deps {
 }
 
 export const DEFAULT_SITE = 'https://www.penthievre-poker-club.fr';
-const ITEM = 'Buvette du club : règlement de l\'ardoise';
+const ITEM = { slate: 'Buvette du club : règlement de l\'ardoise', topup: 'Buvette du club : recharge du compte' } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CORS = {
@@ -43,7 +43,7 @@ async function call<T>(sb: SupabaseLike, fn: string, args?: object): Promise<T> 
   const { data, error } = await sb.rpc(fn, args);
   if (!error) return data as T;
   if (error.code === 'P0001') throw new Refused(error.message);
-  if (error.code === 'PGRST202' || error.code === '42883') throw new Refused('Le paiement en ligne n\'est pas encore installé (script 008).');
+  if (error.code === 'PGRST202' || error.code === '42883') throw new Refused('Le paiement en ligne n\'est pas encore installé sur la base (scripts 008 et 010).');
   if (error.code === '42501') throw new Refused('Réservé aux adhérents connectés.');
   throw new Error(`${fn} : ${error.message}`);
 }
@@ -100,7 +100,11 @@ function failure(e: unknown): Response {
   return reply({ error: 'Erreur du serveur : réessaie dans un instant.' }, 500);
 }
 
-/** bar-pay : { action: 'start' } rend l'adresse de la page HelloAsso ; { action: 'confirm', checkoutIntentId } dit si c'est payé. */
+/**
+ * bar-pay : { action: 'start' } rend l'adresse de la page HelloAsso pour régler l'ardoise,
+ * { action: 'start', amount } pour recharger le compte de ce montant (en centimes, contrôlé par la base) ;
+ * { action: 'confirm', checkoutIntentId } dit si c'est payé.
+ */
 export async function pay(req: Request, deps: Deps): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return reply({ error: 'Méthode non prévue.' }, 405);
@@ -108,16 +112,19 @@ export async function pay(req: Request, deps: Deps): Promise<Response> {
   if (!s) return reply({ error: 'Le paiement en ligne n\'est pas encore configuré sur le serveur.' }, 503);
   const authorization = req.headers.get('authorization') ?? '';
   if (!/^Bearer \S+$/.test(authorization)) return reply({ error: 'Connecte-toi pour payer.' }, 401);
-  const body = await req.json().catch(() => ({})) as { action?: unknown; checkoutIntentId?: unknown };
+  const body = await req.json().catch(() => ({})) as { action?: unknown; checkoutIntentId?: unknown; amount?: unknown };
   const user = s.user(authorization);
   try {
     if (body.action === 'start') {
-      const c = await call<{ id: string; amount: number }>(user, 'club_bar_checkout_open');
+      const topup = body.amount === undefined || body.amount === null ? null : Number(body.amount);
+      if (topup !== null && !Number.isSafeInteger(topup)) return reply({ error: 'Montant invalide.' }, 400);
+      // Sans montant, aucun argument : la base d'avant le script 010 ne connaît que cette forme.
+      const c = await call<{ id: string; amount: number; kind?: 'slate' | 'topup' }>(user, 'club_bar_checkout_open', topup === null ? undefined : { p_amount: topup });
       // Pour pré-remplir la page HelloAsso et y envoyer le reçu ; facultatif.
       const email = await user.auth.getUser(authorization.slice(7)).then(r => r.data.user?.email ?? null, () => null);
       const site = siteFor(req.headers.get('origin'), s.sites);
       const r = await s.ha.open({
-        amount: c.amount, itemName: ITEM, email, metadata: { checkout: c.id },
+        amount: c.amount, itemName: ITEM[c.kind ?? 'slate'], email, metadata: { checkout: c.id },
         returnUrl: `${site}/club/`, backUrl: `${site}/club/?ha=retour`, errorUrl: `${site}/club/?ha=erreur`,
       });
       await s.attach(c.id, r.id);

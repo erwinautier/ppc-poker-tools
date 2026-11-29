@@ -11,6 +11,8 @@ export function Home() {
   const { data: tab } = useBar();
   const toCheck = tab?.validate ? tab.team?.pending.length ?? 0 : 0;
   const cards = unseen(tab);
+  const refunds = tab?.validate ? tab.account?.team?.refunds.length ?? 0 : 0;
+  const erase = tab?.manage ? tab.account?.team?.writeoffs.length ?? 0 : 0;
   const q = useLoad(async () => {
     const [tournaments, championships] = await Promise.all([listTournaments(), listChampionships()]);
     const active = championships.filter(c => c.status === 'active').slice(0, 2);
@@ -54,6 +56,18 @@ export function Home() {
         <div className="card note row between">
           <span>{toCheck > 1 ? `${toCheck} paiements de la buvette attendent` : 'Un paiement de la buvette attend'} ta validation.</span>
           <a className="btn" href="#/buvette/suivi">{toCheck > 1 ? 'Voir les paiements' : 'Voir le paiement'}</a>
+        </div>
+      )}
+      {refunds > 0 && (
+        <div className="card note row between">
+          <span>{refunds > 1 ? `${refunds} remboursements d'avance sont demandés` : 'Un remboursement d\'avance est demandé'} à la buvette.</span>
+          <a className="btn" href="#/buvette/suivi">Voir</a>
+        </div>
+      )}
+      {erase > 0 && (
+        <div className="card note row between">
+          <span>{erase > 1 ? `${erase} ardoises impayées attendent` : 'Une ardoise impayée attend'} une décision : l'effacer ou la garder.</span>
+          <a className="btn" href="#/buvette/suivi">Voir</a>
         </div>
       )}
       {cards > 0 && (

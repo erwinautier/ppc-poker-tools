@@ -1,11 +1,11 @@
 /** Buvette sur la vraie base : les fonctions de 003_club_bar.sql, et les consos gardées sans réseau. */
-import { DbError, MissingRpc, type Api } from './api';
-import { bySize, totals, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type Online, type OnlineStatus, type RawSlate } from './bar';
+import { DbError, MissingRpc, type Api, type Rpc } from './api';
+import { bySize, totals, type Account, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type Ledger, type Online, type OnlineStatus, type RawSlate } from './bar';
 import { createQueue, type Op, type Queue } from './barQueue';
 import { kioskKey } from './kiosk';
 
 type Raw = Omit<BarData, 'slate' | 'team' | 'queued'> & { slate: RawSlate; team: { slates: RawSlate[]; pending: BarPayment[] } | null };
-type RawCounter = Omit<Counter, 'queued'>;
+type RawCounter = Omit<Counter, 'queued' | 'payNow'>;
 
 const COUNTER = 'ppc-bar-counter';
 const WAIT_MS = 2500;
@@ -41,7 +41,8 @@ export function createCloudBar(api: Api): BarApi {
         send: async op => {
           // La session a changé entre-temps : on attend le retour de la bonne personne.
           if (await owner() !== who) throw new Error('Autre compte.');
-          await api.rpc('club_bar_take', { p_id: op.id, p_member: op.member_id, p_item: op.item_id, p_guest: op.guest, p_at: op.at, p_key: p_key() });
+          // « p_paid » seulement s'il sert : la base d'avant le script 010 ne le connaît pas.
+          await api.rpc('club_bar_take', { p_id: op.id, p_member: op.member_id, p_item: op.item_id, p_guest: op.guest, p_at: op.at, p_key: p_key(), ...(op.paid ? { p_paid: 'cash' } : {}) });
         },
         retry: e => !refused(e),
         onChange: ring,
@@ -71,12 +72,10 @@ export function createCloudBar(api: Api): BarApi {
       if (!who) return null;
       let raw: Raw;
       try {
-        // Paiement en ligne : absent tant que le script 008 n'est pas exécuté.
-        const [r, online] = await Promise.all([
-          api.rpc<Raw>('club_bar_load'),
-          api.rpc<Online>('club_bar_online').catch(e => { if (e instanceof MissingRpc) return null; throw e; }),
-        ]);
-        raw = { ...r, online };
+        // Paiement en ligne et compte : absents tant que les scripts 008 et 010 ne sont pas exécutés.
+        const optional = <T>(fn: Rpc) => api.rpc<T>(fn).catch(e => { if (e instanceof MissingRpc) return null; throw e; });
+        const [r, online, account] = await Promise.all([api.rpc<Raw>('club_bar_load'), optional<Online>('club_bar_online'), optional<Account>('club_bar_account')]);
+        raw = { ...r, online, account };
         last = { who, raw };
       } catch (e) {
         if (e instanceof MissingRpc) return null;
@@ -86,11 +85,11 @@ export function createCloudBar(api: Api): BarApi {
       const ops = (await pendingOps()).filter(o => !raw.lines.some(l => l.id === o.id));
       const mine = ops.filter(o => o.member_id === raw.slate.member_id);
       const waiting: BarLine[] = mine.map(o => ({ id: o.id, item_id: o.item_id, label: o.label, price: o.price, guest: o.guest, by: null, created_at: o.at, cancelled_at: null, queued: true }));
-      const add = mine.reduce((n, o) => n + o.price, 0);
+      const add = mine.reduce((n, o) => n + o.price, 0), paidNow = mine.reduce((n, o) => n + (o.paid ? o.price : 0), 0);
       return {
         ...raw, queued: ops.length,
         lines: [...waiting, ...raw.lines].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
-        slate: totals({ ...raw.slate, taken: raw.slate.taken + add, since: raw.slate.since ?? (raw.slate.taken + add > raw.slate.paid + raw.slate.pending ? mine[0]?.at ?? null : null) }),
+        slate: totals({ ...raw.slate, taken: raw.slate.taken + add, pending: raw.slate.pending + paidNow, since: raw.slate.since ?? (raw.slate.taken + add > raw.slate.paid + raw.slate.pending + paidNow ? mine[0]?.at ?? null : null) }),
         team: raw.team && { slates: raw.team.slates.map(totals).sort(bySize), pending: raw.team.pending },
       };
     },
@@ -113,12 +112,14 @@ export function createCloudBar(api: Api): BarApi {
         const t = tally.find(x => x.member_id === o.member_id && x.item_id === o.item_id);
         if (t) t.n++; else tally.push({ member_id: o.member_id, item_id: o.item_id, n: 1 });
       }
-      return { items: raw.items, people: [...raw.people].sort((a, b) => a.name.localeCompare(b.name, 'fr')), tally, queued: ops.length };
+      // Le script 010 ajoute la case « alcool » aux produits : la base connaît alors « payé tout de suite ».
+      const payNow = raw.items.some(i => typeof i.alcohol === 'boolean');
+      return { items: raw.items, people: [...raw.people].sort((a, b) => a.name.localeCompare(b.name, 'fr')), tally, queued: ops.length, payNow };
     },
-    async take(memberId, item, guest = false) {
+    async take(memberId, item, guest = false, paid = false) {
       const who = await owner();
       if (!who) throw new Error('Réservé aux adhérents connectés.');
-      const op: Op = { id: uuid(), member_id: memberId, item_id: item.id, label: item.name, price: item.price, guest, at: new Date(api.now()).toISOString() };
+      const op: Op = { id: uuid(), member_id: memberId, item_id: item.id, label: item.name, price: item.price, guest, at: new Date(api.now()).toISOString(), ...(paid ? { paid } : {}) };
       const queued = await Promise.race([queueOf(who).add(op), new Promise<boolean>(r => setTimeout(() => r(true), WAIT_MS))]);
       return { id: op.id, queued };
     },
@@ -134,13 +135,21 @@ export function createCloudBar(api: Api): BarApi {
     adjust: (p_member, p_amount, p_label) => api.rpc('club_bar_adjust', { p_member, p_amount, p_label }),
     remind: p_members => api.rpc<number>('club_bar_remind', { p_members }),
     seen: () => api.rpc('club_bar_seen'),
-    saveItem: i => api.rpc('club_bar_save_item', { p_id: i.id ?? null, p_name: i.name, p_emoji: i.emoji, p_price: i.price, p_active: i.active }),
+    saveItem: i => api.rpc('club_bar_save_item', { p_id: i.id ?? null, p_name: i.name, p_emoji: i.emoji, p_price: i.price, p_active: i.active, ...(i.alcohol === undefined ? {} : { p_alcohol: i.alcohol }) }),
     moveItem: (p_id, p_by) => api.rpc('club_bar_move_item', { p_id, p_by }),
     saveSettings: s => api.rpc('club_bar_save_settings', { p_alert: s.alert, p_days: s.days, p_pay_info: s.payInfo }),
-    payOnline: async () => (await api.invoke<{ url: string }>('bar-pay', { action: 'start' })).url,
+    payOnline: async amount => (await api.invoke<{ url: string }>('bar-pay', { action: 'start', ...(amount === undefined ? {} : { amount }) })).url,
     confirmOnline: checkoutIntentId => api.invoke<{ status: OnlineStatus; amount: number }>('bar-pay', { action: 'confirm', checkoutIntentId }),
     setOnline: p_on => api.rpc('club_bar_set_online', { p_on }),
     onlineSeen: () => api.rpc('club_bar_online_seen'),
+    setAccount: s => api.rpc('club_bar_set_account', { p_prepaid: s.prepaid ?? null, p_alcohol: s.alcoholCash ?? null }),
+    setWriteoff: p_days => api.rpc('club_bar_set_writeoff', { p_days }),
+    setCredit: (p_member, p_allowed) => api.rpc('club_bar_set_credit', { p_member, p_allowed }),
+    refundAsk: () => api.rpc<number>('club_bar_refund_ask'),
+    refundCancel: () => api.rpc('club_bar_refund_cancel'),
+    refund: (p_member, p_method) => api.rpc<number>('club_bar_refund', { p_member, p_method }),
+    writeoff: (p_member, keep = false) => api.rpc<number>('club_bar_writeoff', { p_member, p_keep: keep }),
+    ledger: (from, to) => api.rpc<Ledger>('club_bar_ledger', { p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString() }),
     kiosks: () => api.rpc<Kiosk[]>('club_bar_kiosks'),
     createKiosk: p_name => api.rpc<string>('club_bar_create_kiosk', { p_name }),
     revokeKiosk: p_id => api.rpc('club_bar_revoke_kiosk', { p_id }),
