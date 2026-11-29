@@ -3,13 +3,13 @@ import { getDA, logoFile, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
 import { mountLock, rememberAccess, takeReturn, type Access } from '../../shared/ppc-acces.js';
 import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
-import { unseen } from './lib/bar';
+import { haReturn, unseen } from './lib/bar';
 import { BarReminder } from './components/BarReminder';
 import { BarPage } from './pages/Bar';
 import { BarCounter } from './pages/BarCounter';
 import type { DemoRole } from './lib/demoApi';
 import { useRoute } from './lib/router';
-import { Icon, Loading, UiProvider, useConfirm, type IconName } from './components/ui';
+import { Empty, Icon, Loading, UiProvider, useConfirm, type IconName } from './components/ui';
 import { Home } from './pages/Home';
 import { Tournaments } from './pages/Tournaments';
 import { TournamentPage } from './pages/Tournament';
@@ -72,7 +72,12 @@ function Shell() {
   function page() {
     // Sans compte validé : seules la connexion et la page d'un tournoi (liens de « Rejoindre »)
     // restent ouvertes ; l'horloge grand écran et la tablette du comptoir passent plus haut.
-    if (club.account !== 'ok' && a !== 'compte' && !(a === 't' && b && c !== 'modifier')) return <MembersOnly />;
+    if (club.account !== 'ok' && a !== 'compte' && !(a === 't' && b && c !== 'modifier')) {
+      // Retour de HelloAsso sans session : la fenêtre que l'appli installée (iPhone surtout)
+      // ouvre pour le paiement. Le paiement est confirmé au serveur par HelloAsso lui-même.
+      const back = haReturn(location.search);
+      return back ? <HaBack kind={back.kind} /> : <MembersOnly />;
+    }
     const staffOnly = (node: React.ReactNode) => club.isStaff ? node : <Forbidden />;
     const adminOnly = (node: React.ReactNode) => club.isAdmin ? node : <Forbidden who="administrateurs" />;
     switch (a) {
@@ -91,6 +96,26 @@ function Shell() {
       default: return <Home />;
     }
   }
+}
+
+const HA_BACK = {
+  paid: ['Paiement transmis à HelloAsso', 'HelloAsso le confirme au club, et ton solde se met à jour tout seul dans l\'appli, en général en quelques secondes.'],
+  back: ['Paiement abandonné', 'Rien n\'a été payé.'],
+  error: ['Le paiement n\'a pas abouti', 'Rien n\'a été payé. Tu peux réessayer depuis l\'appli, ou payer autrement.'],
+} as const;
+
+/** Retour de HelloAsso là où l'on n'est pas connecté : on dit quoi faire, sans cadenas. */
+function HaBack({ kind }: { kind: keyof typeof HA_BACK }) {
+  const [title, text] = HA_BACK[kind];
+  return (
+    <Empty title={title}>
+      <div className="stack" style={{ gap: 10, justifyItems: 'center', maxWidth: 460 }}>
+        <p>{text}</p>
+        <p className="muted">Tu viens de l'appli installée sur ton téléphone ? Ferme cette fenêtre (« OK » ou « Terminé », en haut) pour y revenir.</p>
+        <a className="btn" href="#/compte">Me connecter ici</a>
+      </div>
+    </Empty>
+  );
 }
 
 /** Cadenas commun à la suite (shared/ppc-acces.js), dans la page du Club. */

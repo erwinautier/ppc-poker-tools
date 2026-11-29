@@ -194,6 +194,8 @@ describe('lecture des réponses', () => {
     expect(haReturn('?ha=retour')).toEqual({ id: null, kind: 'back' });
     expect(haReturn('?ha=erreur&checkoutIntentId=12&error=x')).toEqual({ id: '12', kind: 'error' });
     expect(haReturn('?ha=erreur?checkoutIntentId=12')).toEqual({ id: '12', kind: 'error' });
+    expect(haReturn('?checkoutIntentId=12&code=refused')).toEqual({ id: '12', kind: 'error' });
+    expect(haReturn('?checkoutIntentId=12')).toEqual({ id: '12', kind: 'paid' });
     expect(haReturn('?demo')).toBeNull();
     expect(haReturn('')).toBeNull();
   });

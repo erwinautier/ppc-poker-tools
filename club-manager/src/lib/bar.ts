@@ -110,6 +110,9 @@ export function haReturn(search: string): { id: string | null; kind: 'paid' | 'b
   const ha = /[?&]ha=([a-z]+)/.exec(search)?.[1];
   if (ha === 'retour') return { id, kind: 'back' };
   if (ha === 'erreur' || /[?&]error=/.test(search)) return { id, kind: 'error' };
+  // Sur l'adresse de retour, HelloAsso dit « succeeded » ; tout autre code est un échec.
+  const code = /[?&]code=([A-Za-z]+)/.exec(search)?.[1];
+  if (id && code && code.toLowerCase() !== 'succeeded') return { id, kind: 'error' };
   return id ? { id, kind: 'paid' } : null;
 }
 /** Les paiements en ligne que la trésorerie n'a pas encore vus. */
