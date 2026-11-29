@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B2238" />
+  <title>Installer l'appli · Penthièvre Poker Club</title>
+  <meta name="description" content="Installe l'appli du Penthièvre Poker Club sur ton téléphone, en deux gestes." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/logo-ppc-nuit.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="PPC" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- « ../../shared/ » : /shared/ en ligne (copié par build.mjs), et shared/ depuis hub/installer/ dans le dépôt. -->
+  <link rel="stylesheet" href="../../shared/ppc-da.css" />
+  <script>
+    /* Chrome peut proposer l'installation très tôt : on garde l'événement de côté
+       avant même que la page soit affichée, pour le bouton « Installer l'appli ». */
+    window.__ppcInstall = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__ppcInstall = e;
+      document.dispatchEvent(new Event('ppc-installable'));
+    });
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100dvh;
+      background: radial-gradient(120% 60% at 50% 0%, #12304D 0%, var(--bg) 70%) var(--bg);
+      color: var(--text);
+      font-family: var(--font-text);
+      -webkit-font-smoothing: antialiased;
+    }
+    [hidden] { display: none !important; }
+
+    .page {
+      min-height: calc(100dvh - 2 * var(--stripe-h));
+      max-width: 460px;
+      margin: 0 auto;
+      padding: 36px 20px calc(36px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .logo {
+      width: 116px; height: 116px;
+      filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
+      margin-bottom: 18px;
+    }
+    .club {
+      font-size: 0.74rem; font-weight: 700;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--signature);
+    }
+    h1 {
+      font-family: var(--font-title);
+      font-weight: var(--title-weight);
+      text-transform: var(--title-case);
+      font-size: 1.55rem; line-height: 1.15;
+      margin: 8px 0 10px;
+    }
+    .lead { color: var(--muted); font-size: 0.92rem; line-height: 1.6; margin-bottom: 26px; }
+
+    .card {
+      width: 100%;
+      background: linear-gradient(180deg, var(--surface2), var(--surface));
+      border: 1px solid color-mix(in srgb, var(--ppc-or) 30%, var(--border));
+      border-radius: 16px;
+      padding: 22px 20px;
+      text-align: left;
+    }
+    .card + .card { margin-top: 14px; }
+    .card h2 {
+      font-size: 0.78rem; font-weight: 800;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--ppc-or);
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%;
+      border: 0; border-radius: 999px;
+      padding: 16px 22px;
+      background: var(--primary); color: var(--on-primary);
+      font: inherit; font-size: 1rem; font-weight: 800;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      text-decoration: none;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+      transition: transform 0.12s, background 0.15s;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:active { transform: scale(0.98); }
+    .btn:focus-visible { outline: 2px solid var(--ppc-ivoire); outline-offset: 3px; }
+    .btn.ghost {
+      background: transparent; color: var(--ppc-or);
+      border: 1.5px solid var(--ppc-or); box-shadow: none;
+      font-size: 0.82rem; padding: 12px 18px;
+    }
+    .hint { margin-top: 12px; font-size: 0.78rem; color: var(--muted); text-align: center; line-height: 1.5; }
+
+    /* Étapes numérotées */
+    ol.steps { list-style: none; counter-reset: s; display: grid; gap: 16px; }
+    ol.steps li {
+      counter-increment: s;
+      display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start;
+      font-size: 0.92rem; line-height: 1.55;
+    }
+    ol.steps li::before {
+      content: counter(s);
+      width: 34px; height: 34px; border-radius: 50%;
+      display: grid; place-items: center;
+      border: 2px solid var(--ppc-or); color: var(--ppc-or);
+      font-weight: 800;
+    }
+    .ico {
+      display: inline-grid; place-items: center;
+      width: 28px; height: 28px; margin: 0 2px;
+      vertical-align: -8px;
+      border-radius: 7px;
+      background: var(--ppc-ivoire); color: #007AFF;
+    }
+    .ico svg { width: 18px; height: 18px; }
+    .ico.dark { background: var(--surface2); color: var(--ppc-ivoire); border: 1px solid var(--border); }
+    b, strong { color: var(--ppc-ivoire); font-weight: 700; }
+    .small { display: block; margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
+
+    /* Flèche qui pointe vers la barre de Safari (iPhone) */
+    .pointer {
+      position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      color: var(--ppc-or); font-size: 1.8rem;
+      animation: bob 1.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes bob { 50% { transform: translate(-50%, 8px); } }
+    @media (prefers-reduced-motion: reduce) { .pointer { animation: none; } }
+
+    .qr {
+      display: block; width: 220px; height: 220px; margin: 4px auto 0;
+      border-radius: 12px; background: var(--ppc-ivoire); padding: 8px;
+    }
+    .done-mark { font-size: 3rem; margin-bottom: 6px; }
+    .footer { margin-top: 28px; font-size: 0.76rem; }
+    .footer a { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="ppc-stripe" aria-hidden="true"></div>
+  <main class="page">
+    <img src="/logo-ppc-nuit.png" alt="" class="logo" width="116" height="116" />
+    <p class="club">Penthièvre Poker Club</p>
+    <h1 id="title">L'appli du club sur ton téléphone</h1>
+    <p class="lead" id="lead">Tournois, classements, horloge des blindes : tout le club en un appui, depuis ton écran d'accueil.</p>
+
+    <!-- ANDROID / CHROME : installation en un appui -->
+    <section class="card" data-view="prompt" hidden>
+      <button class="btn" id="install-btn" type="button">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        Installer l'appli
+      </button>
+      <p class="hint">Gratuit, sans passer par le Play Store. Confirme ensuite avec « Installer ».</p>
+    </section>
+
+    <!-- ANDROID sans bouton automatique (Samsung Internet, Firefox, ou Chrome qui n'a pas encore proposé) -->
+    <section class="card" data-view="android" hidden>
+      <h2>En 2 gestes</h2>
+      <ol class="steps">
+        <li><span>Ouvre le menu du navigateur&nbsp;: <span class="ico dark" aria-label="trois points">⋮</span> en haut à droite (Chrome) ou <span class="ico dark" aria-label="trois traits">≡</span> en bas (Samsung Internet).</span></li>
+        <li><span>Choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>, puis confirme.</span></li>
+      </ol>
+      <p class="hint">L'icône PPC apparaît ensuite sur ton écran d'accueil.</p>
+    </section>
+
+    <!-- IPHONE / IPAD : Apple ne permet pas de bouton, on montre le geste -->
+    <section class="card" data-view="ios" hidden>
+      <h2>En 3 gestes</h2>
+      <ol class="steps">
+        <li><span>Touche le bouton <b>Partager</b>
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg></span>
+          <span class="small">Sur un iPhone récent, il est dans le menu <b>•••</b> à côté de l'adresse.</span></span></li>
+        <li><span>Fais défiler et choisis <b>« Sur l'écran d'accueil »</b>
+          <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span>
+          <span class="small">Pas visible&nbsp;? Touche « Plus » ou « Modifier les actions » en bas de la liste.</span></span></li>
+        <li><span>Touche <b>« Ajouter »</b> en haut à droite. C'est fini&nbsp;!</span></li>
+      </ol>
+    </section>
+    <div class="pointer" data-view="ios-pointer" aria-hidden="true" hidden>⬇</div>
+
+    <!-- NAVIGATEUR INTÉGRÉ (Instagram, Facebook, Messenger…) : il faut sortir dans le vrai navigateur -->
+    <section class="card" data-view="inapp" hidden>
+      <h2>Ouvre d'abord ton navigateur</h2>
+      <ol class="steps">
+        <li><span>Touche le menu <b>•••</b> ou <b>⋮</b> de cette fenêtre.</span></li>
+        <li><span>Choisis <b>« Ouvrir dans Safari »</b> (iPhone) ou <b>« Ouvrir dans Chrome »</b> (Android).</span></li>
+      </ol>
+      <button class="btn ghost" id="copy-btn" type="button" style="margin-top:18px">Copier le lien</button>
+      <p class="hint" id="copy-hint">…ou copie le lien et colle-le dans ton navigateur.</p>
+    </section>
+
+    <!-- ORDINATEUR : on renvoie vers le téléphone -->
+    <section class="card" data-view="desktop" hidden>
+      <h2>Scanne avec ton téléphone</h2>
+      <img class="qr" src="/installer/qr.svg" alt="QR code vers penthievre-poker-club.fr/installer" width="220" height="220" />
+      <p class="hint">Ouvre l'appareil photo de ton téléphone et vise le code.</p>
+    </section>
+
+    <!-- DÉJÀ INSTALLÉE / INSTALLATION RÉUSSIE -->
+    <section class="card" data-view="done" hidden style="text-align:center">
+      <div class="done-mark" aria-hidden="true">♠</div>
+      <h2>C'est installé&nbsp;!</h2>
+      <p class="hint" style="margin:0 0 18px">Retrouve l'icône <b>PPC</b> sur ton écran d'accueil.</p>
+      <a class="btn" href="/">Ouvrir l'appli</a>
+    </section>
+
+    <p class="footer"><a href="/">Continuer sans installer</a></p>
+  </main>
+  <div class="ppc-stripe" aria-hidden="true"></div>
+
+  <script>
+    (function () {
+      var ua = navigator.userAgent;
+      var isAndroid = /Android/i.test(ua);
+      // iPad récent = « Mac tactile » ; un appareil Android n'est jamais pris pour un iPad.
+      var isIOS = !isAndroid && (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+      var isMobile = isIOS || isAndroid;
+      var inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|Snapchat|LinkedInApp|TikTok|musical_ly|Twitter/i.test(ua);
+      var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      var isIOSSafari = isIOS && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+
+      function show() {
+        var names = Array.prototype.slice.call(arguments);
+        document.querySelectorAll('[data-view]').forEach(function (el) {
+          el.hidden = names.indexOf(el.getAttribute('data-view')) < 0;
+        });
+      }
+      function done() {
+        document.getElementById('title').textContent = 'Bienvenue au club !';
+        document.getElementById('lead').hidden = true;
+        show('done');
+      }
+
+      // Service worker : rend le site installable (sans rien mettre en cache, voir /sw.js)
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+
+      // 1. Déjà ouverte en mode appli : rien à installer, on file à l'accueil
+      if (standalone) { location.replace('/'); return; }
+
+      // 2. Navigateur intégré d'un réseau social : l'installation y est impossible
+      if (inApp && isMobile) {
+        show('inapp');
+        document.getElementById('copy-btn').addEventListener('click', function () {
+          var hint = document.getElementById('copy-hint');
+          (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject())
+            .then(function () { hint.textContent = 'Lien copié ! Colle-le dans Safari ou Chrome.'; })
+            .catch(function () { hint.textContent = location.href; });
+        });
+        return;
+      }
+
+      // 3. iPhone / iPad : instructions illustrées
+      if (isIOS) { if (isIOSSafari) show('ios', 'ios-pointer'); else show('ios'); return; }
+
+      // 4. Android et ordinateurs : bouton d'installation dès que le navigateur le permet
+      // (sur ordinateur, le QR code reste affiché sous le bouton)
+      var fallback = isAndroid ? 'android' : 'desktop';
+      function offerButton() { if (isAndroid) show('prompt'); else show('prompt', 'desktop'); }
+      if (window.__ppcInstall) offerButton();
+      else {
+        show(fallback);
+        document.addEventListener('ppc-installable', offerButton);
+      }
+
+      document.getElementById('install-btn').addEventListener('click', function () {
+        var evt = window.__ppcInstall;
+        if (!evt) { show(fallback); return; }
+        evt.prompt();
+        evt.userChoice.then(function (choice) {
+          window.__ppcInstall = null;
+          if (choice.outcome === 'accepted') done();
+          else show(fallback);
+        });
+      });
+      window.addEventListener('appinstalled', done);
+    })();
+  </script>
+</body>
+</html>
