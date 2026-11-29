@@ -24,7 +24,7 @@ type Who = keyof typeof USERS;
 const ENV: Record<string, string> = {
   SUPABASE_URL: BASE, SUPABASE_ANON_KEY: 'cle-publique', SUPABASE_SERVICE_ROLE_KEY: 'cle-de-service',
   HELLOASSO_CLIENT_ID: 'ha-client', HELLOASSO_CLIENT_SECRET: 'ha-secret', HELLOASSO_ORGANIZATION: 'ppc-test', HELLOASSO_SANDBOX: 'true',
-  SITE_URLS: 'https://ppc-poker-tools.vercel.app, https://penthievre-poker-club.fr/',
+  SITE_URLS: 'https://www.penthievre-poker-club.fr, https://ppc-poker-tools.vercel.app/',
 };
 
 let db: PGlite;
@@ -183,8 +183,9 @@ describe('lecture des réponses', () => {
     for (const x of [null, 'texte', {}, { metadata: { checkout: 'pas-un-uuid' } }, { data: { order: { checkoutIntentId: -1 } } }]) expect(target(x)).toBeNull();
   });
   it('retour sur le site : l\'adresse de départ si elle est connue, jamais une autre', () => {
-    const sites = ['https://ppc-poker-tools.vercel.app', 'https://penthievre-poker-club.fr'];
-    expect(siteFor('https://penthievre-poker-club.fr', sites)).toBe('https://penthievre-poker-club.fr');
+    const sites = ['https://www.penthievre-poker-club.fr', 'https://ppc-poker-tools.vercel.app'];
+    expect(siteFor('https://ppc-poker-tools.vercel.app', sites)).toBe('https://ppc-poker-tools.vercel.app');
+    expect(siteFor('https://ppc-poker-tools.vercel.app/', sites)).toBe('https://ppc-poker-tools.vercel.app');
     expect(siteFor('https://pirate.example', sites)).toBe(sites[0]);
     expect(siteFor(null, sites)).toBe(sites[0]);
   });
@@ -242,7 +243,7 @@ describe('payer son ardoise par carte', () => {
     const url = await bar.payOnline();
     expect(url).toBe(`https://www.helloasso-sandbox.com/checkout/${lastIntent()}`);
     const sent = HA.intents.get(lastIntent())!.body;
-    expect(sent).toMatchObject({ totalAmount: 300, payer: { email: 'alice@exemple.test' }, returnUrl: 'https://ppc-poker-tools.vercel.app/club/', backUrl: 'https://ppc-poker-tools.vercel.app/club/?ha=retour', errorUrl: 'https://ppc-poker-tools.vercel.app/club/?ha=erreur' });
+    expect(sent).toMatchObject({ totalAmount: 300, payer: { email: 'alice@exemple.test' }, returnUrl: 'https://www.penthievre-poker-club.fr/club/', backUrl: 'https://www.penthievre-poker-club.fr/club/?ha=retour', errorUrl: 'https://www.penthievre-poker-club.fr/club/?ha=erreur' });
     const c = await checkoutOf(lastIntent());
     expect(sent.metadata).toEqual({ checkout: c.id });
     expect(c).toMatchObject({ status: 'open', amount: 300 });

@@ -21,7 +21,7 @@ export interface Deps {
   fetch?: typeof fetch;
 }
 
-export const DEFAULT_SITE = 'https://ppc-poker-tools.vercel.app';
+export const DEFAULT_SITE = 'https://www.penthievre-poker-club.fr';
 const ITEM = 'Buvette du club : règlement de l\'ardoise';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
