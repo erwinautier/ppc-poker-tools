@@ -158,7 +158,7 @@ describe('qui peut quoi', () => {
     const c = await bar.counter();
     expect(c.tally).toEqual([{ member_id: 'Bob', item_id: 'cafe', n: 2 }]);
     expect(c.people.map(x => x.id)).toEqual(['Admin', 'Alice', 'Bob', 'Gest', 'Tres']);
-    expect(Object.keys(c).sort()).toEqual(['items', 'payNow', 'people', 'queued', 'tally']);
+    expect(Object.keys(c).sort()).toEqual(['dual', 'extra', 'items', 'payNow', 'people', 'queued', 'tally']);
     await bar.undo(id);
     expect((await bar.counter()).tally[0].n).toBe(1);
     await expect(bar.undo('vieux')).rejects.toThrow(/Introuvable/);

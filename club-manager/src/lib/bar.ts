@@ -6,6 +6,8 @@ export interface BarItem {
   id: string; name: string; emoji: string; price: number; active: boolean; sort: number;
   /** Boisson alcoolisée : jamais sur l'ardoise si la règle est activée (010). Absent avant le script 010. */
   alcohol?: boolean;
+  /** Prix non premium (011) ; nul : le prix premium plus le supplément. */
+  price_std?: number | null;
 }
 
 /** Une consommation, ou une correction (item_id nul). Le prix est celui du moment. */
@@ -108,12 +110,37 @@ export interface Account {
   alcoholCash: boolean;
   /** Effacement proposé au-delà de ce nombre de jours d'impayé ; 0 : jamais. */
   writeoffDays: number;
+  /** Double tarification (011) : les non-premium paient le prix non premium. */
+  dualPrice?: boolean;
+  /** Supplément des produits sans prix non premium, en centimes. */
+  stdExtra?: number;
+  /** Règle générale : ardoise permise aux non-premium. */
+  creditStd?: boolean;
   /** L'ardoise de la personne connectée est permise. */
   credit: boolean;
   /** Sa demande de remboursement en cours. */
   refund: Refund | null;
-  team: { closed: { member_id: string; by: string | null; at: string }[]; refunds: Refund[]; writeoffs: WriteOff[] } | null;
+  team: {
+    /** Ardoise fermée, par un choix pour la fiche (by, at) ou par la règle générale (nuls). */
+    closed: { member_id: string; by: string | null; at: string | null }[];
+    /** Les choix faits au cas par cas (011). */
+    overrides?: { member_id: string; allowed: boolean; by: string | null; at: string }[];
+    /** Les QR codes de paiement en service (011). */
+    links?: PayLink[];
+    refunds: Refund[]; writeoffs: WriteOff[];
+  } | null;
 }
+export interface PayLink { member_id: string; name: string; created_at: string; used_at: string | null }
+/** Ce que montre la page d'un QR code de paiement : son ardoise, rien d'autre. */
+export interface PayLinkInfo { name: string; slate: RawSlate; lines: BarLine[]; online: boolean; prepaid: boolean; payInfo: string; credit: boolean }
+/** Supplément par défaut des non-premium (011) : 1 €. */
+export const STD_EXTRA = 100;
+/** Le prix d'un produit pour un adhérent : le même calcul que la base. */
+export function priceFor(item: BarItem, premium: boolean, dual: boolean, extra = STD_EXTRA): number {
+  return dual && !premium ? item.price_std ?? Math.min(item.price + extra, 10_000) : item.price;
+}
+/** Le lien d'un QR code de paiement : l'ancre n'est jamais envoyée au serveur. */
+export const payLinkUrl = (key: string) => `${location.origin}${location.pathname}${location.search}#/payer/${key}`;
 /** Le solde validé : positif, une avance ; négatif, une ardoise. */
 export const balanceOf = (s: RawSlate) => s.paid - s.taken;
 /** Ce que l'on peut consommer sans ardoise : les paiements déclarés comptent. */
@@ -195,15 +222,17 @@ export const ONLINE_MIN = 100;
  * Retour de HelloAsso dans l'adresse : ?checkoutIntentId=…&code=succeeded (payé), ?ha=retour
  * (abandon), ?ha=erreur (échec). Lu à la main : HelloAsso ajoute ses paramètres à notre adresse.
  */
-export function haReturn(search: string): { id: string | null; kind: 'paid' | 'back' | 'error' } | null {
+export function haReturn(search: string): { id: string | null; kind: 'paid' | 'back' | 'error'; link?: true } | null {
   const id = /[?&]checkoutIntentId=(\d+)/.exec(search)?.[1] ?? null;
   const ha = /[?&]ha=([a-z]+)/.exec(search)?.[1];
   if (ha === 'retour') return { id, kind: 'back' };
   if (ha === 'erreur' || /[?&]error=/.test(search)) return { id, kind: 'error' };
+  // Payé depuis le QR code d'un non-premium (011) : pas de compte, l'avis de HelloAsso fait foi.
+  const link = ha === 'lien' ? { link: true as const } : {};
   // Sur l'adresse de retour, HelloAsso dit « succeeded » ; tout autre code est un échec.
   const code = /[?&]code=([A-Za-z]+)/.exec(search)?.[1];
-  if (id && code && code.toLowerCase() !== 'succeeded') return { id, kind: 'error' };
-  return id ? { id, kind: 'paid' } : null;
+  if (id && code && code.toLowerCase() !== 'succeeded') return { id, kind: 'error', ...link };
+  return id ? { id, kind: 'paid', ...link } : null;
 }
 /** Les paiements en ligne que la trésorerie n'a pas encore vus. */
 export const unseen = (d: BarData | null | undefined) => d?.validate ? d.online?.recent?.filter(p => !p.seen).length ?? 0 : 0;
@@ -217,11 +246,15 @@ export function todo(d: BarData | null | undefined): number {
 /** Le comptoir : les noms, les produits, les traits de la soirée, et rien d'autre. */
 export interface Counter {
   items: BarItem[];
-  people: { id: string; name: string }[];
+  /** premium : sa fiche est reliée à un compte de l'application (011). */
+  people: { id: string; name: string; premium?: boolean }[];
   tally: { member_id: string; item_id: string; n: number }[];
   queued: number;
   /** « Payé en espèces » possible (script 010). */
   payNow: boolean;
+  /** Double tarification en service (011), et le supplément par défaut. */
+  dual?: boolean;
+  extra?: number;
 }
 export interface Kiosk { id: string; name: string; created_at: string; used_at: string | null }
 export interface ItemStat { label: string; count: number; amount: number; guests: number }
@@ -280,7 +313,7 @@ export interface BarApi {
   adjust(memberId: string, amount: number, label: string): Promise<void>;
   remind(memberIds: string[]): Promise<number>;
   seen(): Promise<void>;
-  saveItem(item: Pick<BarItem, 'name' | 'emoji' | 'price' | 'active' | 'alcohol'> & { id?: string }): Promise<void>;
+  saveItem(item: Pick<BarItem, 'name' | 'emoji' | 'price' | 'active' | 'alcohol' | 'price_std'> & { id?: string }): Promise<void>;
   moveItem(id: string, by: -1 | 1): Promise<void>;
   saveSettings(s: BarSettings): Promise<void>;
   /**
@@ -297,8 +330,17 @@ export interface BarApi {
   setAccount(s: { prepaid?: boolean; alcoholCash?: boolean }): Promise<void>;
   /** Effacement des ardoises : 0, jamais. */
   setWriteoff(days: number): Promise<void>;
-  /** Fermer ou rouvrir l'ardoise de quelqu'un. */
-  setCredit(memberId: string, allowed: boolean): Promise<void>;
+  /** Fermer ou rouvrir l'ardoise de quelqu'un ; nul : revenir à la règle générale (011). */
+  setCredit(memberId: string, allowed: boolean | null): Promise<void>;
+  /** Double tarification, supplément, ardoise des non-premium (011). */
+  setTarifs(s: { dual?: boolean; extra?: number; creditStd?: boolean }): Promise<void>;
+  /** Crée le QR code de paiement d'un non-premium : rend la clé, montrée une seule fois. */
+  paylinkCreate(memberId: string): Promise<string>;
+  paylinkRevoke(memberId: string): Promise<void>;
+  /** La page du QR code (sans compte). */
+  paylinkInfo(key: string): Promise<PayLinkInfo>;
+  /** Payer par carte depuis le QR code : l'adresse HelloAsso, ou rien si c'est déjà payé (démo). */
+  payByLink(key: string, amount?: number): Promise<string | null>;
   /** Demander le remboursement de son avance : rend le montant. */
   refundAsk(): Promise<number>;
   refundCancel(): Promise<void>;

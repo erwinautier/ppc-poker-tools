@@ -1,5 +1,5 @@
 /** Buvette de la démo : les règles de 003, 008 et 010_club_bar_account.sql, dans le navigateur. */
-import { BLOCKED, balanceOf, canUndo, bySize, coverOf, totals, ONLINE_MIN, TOPUP_MAX, UNDO_MINUTES, type Account, type BarApi, type BarItem, type BarLine, type BarPayment, type BarSettings, type Entry, type Kiosk, type Ledger, type PayMethod, type PayStatus, type RawSlate, type RefundMethod } from './bar';
+import { BLOCKED, STD_EXTRA, balanceOf, canUndo, bySize, coverOf, priceFor, totals, ONLINE_MIN, TOPUP_MAX, UNDO_MINUTES, type Account, type BarApi, type BarItem, type BarLine, type BarPayment, type BarSettings, type Entry, type Kiosk, type Ledger, type PayMethod, type PayStatus, type RawSlate, type RefundMethod } from './bar';
 import type { Member } from './types';
 
 export interface LineRow {
@@ -14,22 +14,24 @@ export interface PaymentRow {
   /** Payée tout de suite avec cette conso (010). */
   line_id?: string | null; by_kiosk?: string | null;
 }
-export interface CreditRow { id: number; member_id: string; allowed: boolean; by_member: string | null; created_at: string }
+/** allowed nul : retour à la règle générale (011). */
+export interface CreditRow { id: number; member_id: string; allowed: boolean | null; by_member: string | null; created_at: string }
+export interface PayLinkRow { id: string; member_id: string; key: string; created_by: string | null; created_at: string; used_at: string | null; revoked_at: string | null }
 export interface RefundRow {
   id: string; member_id: string; amount: number; status: 'asked' | 'done' | 'cancelled'; method: RefundMethod | null;
   asked_at: string | null; done_at: string | null; done_by: string | null; line_id: string | null;
 }
 export interface WriteOffRow { id: string; member_id: string; amount: number; days: number; kept: boolean; line_id: string | null; by_member: string | null; created_at: string }
-export type AccountSettings = Pick<Account, 'prepaid' | 'alcoholCash' | 'writeoffDays'>;
+export type AccountSettings = Pick<Account, 'prepaid' | 'alcoholCash' | 'writeoffDays'> & { dualPrice?: boolean; stdExtra?: number; creditStd?: boolean };
 /** Dans la démo, tout est ouvert pour qu'on le voie ; en vrai, tout part désactivé. */
-export const DEMO_ACCOUNT: AccountSettings = { prepaid: true, alcoholCash: true, writeoffDays: 45 };
+export const DEMO_ACCOUNT: Required<AccountSettings> = { prepaid: true, alcoholCash: true, writeoffDays: 45, dualPrice: true, stdExtra: STD_EXTRA, creditStd: true };
 export interface ReminderRow { id: string; member_id: string; amount: number; by_member: string | null; created_at: string; seen_at: string | null }
 export interface BarDb {
   items: BarItem[]; lines: LineRow[]; payments: PaymentRow[]; reminders: ReminderRow[]; settings: BarSettings; kiosks: Kiosk[];
   /** Paiement en ligne activé (008) ; ouvert par défaut dans la démo. */
   online?: boolean;
   /** Compte buvette (010) : absent d'une démo plus ancienne, d'où les valeurs par défaut. */
-  account?: AccountSettings; credit?: CreditRow[]; refunds?: RefundRow[]; writeoffs?: WriteOffRow[];
+  account?: AccountSettings; credit?: CreditRow[]; refunds?: RefundRow[]; writeoffs?: WriteOffRow[]; paylinks?: PayLinkRow[];
 }
 
 const alive = (l: LineRow) => l.cancelled_at === null;
@@ -96,11 +98,19 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
   const paymentsOf = (id: string) => recent(db().payments.filter(p => p.member_id === id), 30).map(payment);
   const items = () => structuredClone(db().items).map(i => ({ ...i, alcohol: !!i.alcohol })).sort((a, b) => a.sort - b.sort);
   const onlineOn = () => db().online ?? true;
-  const acct = () => db().account ?? DEMO_ACCOUNT;
+  // Une démo enregistrée avant 011 n'a pas les nouveaux réglages : ceux de la démo complètent.
+  const acct = (): Required<AccountSettings> => ({ ...DEMO_ACCOUNT, ...db().account });
   const credits = () => db().credit ?? [];
+  const links = () => db().paylinks ?? [];
+  const premium = (m: Member) => !!m.user_id;
+  const priceOf = (i: BarItem, m: Member) => priceFor(i, premium(m), acct().dualPrice, acct().stdExtra);
   const refunds = () => db().refunds ?? [];
   const writeoffs = () => db().writeoffs ?? [];
-  const creditOk = (id: string) => credits().filter(c => c.member_id === id).at(-1)?.allowed ?? true;
+  // Le choix fait pour la fiche, sinon la règle générale (toujours permise pour un premium).
+  const creditOk = (id: string) => {
+    const m = members().find(x => x.id === id);
+    return credits().filter(c => c.member_id === id).at(-1)?.allowed ?? (m && !premium(m) ? acct().creditStd : true);
+  };
   const slateFor = (id: string) => slateOf(db(), person(id));
   const kioskName = (id: string | null | undefined) => id ? db().kiosks.find(k => k.id === id)?.name ?? 'le comptoir' : null;
   // Impayé depuis plus de « days » jours : le reste dû, moins les consos récentes.
@@ -116,13 +126,17 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
   const account = (me: Member, manage: boolean): Account => {
     const a = acct(), days = a.writeoffDays;
     const lastCredit = new Map(credits().map(c => [c.member_id, c]));
+    const explicit = (id: string) => { const c = lastCredit.get(id); return c && c.allowed !== null ? c : null; };
     const asked = refunds().filter(r => r.status === 'asked');
     const refundOf = (r: RefundRow) => ({ id: r.id, member_id: r.member_id, name: name(r.member_id) ?? '', amount: r.amount, asked_at: r.asked_at });
     return {
       ...a, credit: creditOk(me.id),
       refund: asked.filter(r => r.member_id === me.id).map(refundOf)[0] ?? null,
       team: manage ? {
-        closed: [...lastCredit.values()].filter(c => !c.allowed).map(c => ({ member_id: c.member_id, by: name(c.by_member), at: c.created_at })),
+        closed: members().filter(m => m.active && !creditOk(m.id)).map(m => { const c = explicit(m.id); return { member_id: m.id, by: c ? name(c.by_member) : null, at: c?.created_at ?? null }; }),
+        overrides: [...lastCredit.values()].filter(c => c.allowed !== null).map(c => ({ member_id: c.member_id, allowed: c.allowed!, by: name(c.by_member), at: c.created_at })),
+        links: links().filter(l => !l.revoked_at).map(l => ({ member_id: l.member_id, name: name(l.member_id) ?? '', created_at: l.created_at, used_at: l.used_at }))
+          .sort((x, y) => x.name.localeCompare(y.name, 'fr')),
         refunds: asked.map(r => ({ ...refundOf(r), current: balanceOf(slateFor(r.member_id)) })).sort((x, y) => (x.asked_at ?? '').localeCompare(y.asked_at ?? '')),
         writeoffs: days <= 0 ? [] : slates(db(), members())
           .filter(s => s.since && Date.parse(s.since) < now() - days * 86_400_000)
@@ -134,6 +148,32 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
           .sort((x, y) => x.since.localeCompare(y.since)),
       } : null,
     };
+  };
+  // La page HelloAsso n'existe pas dans la démo : le paiement est fait tout de suite.
+  const checkoutFor = (m: Member, topup?: number): null => {
+    if (!onlineOn()) throw new Error('Le paiement en ligne n\'est pas activé.');
+    let amount: number;
+    if (topup === undefined) {
+      const s = slateOf(db(), m);
+      amount = s.taken - s.paid - s.pending;
+      if (amount <= 0) throw new Error('Rien à payer : ton ardoise est à jour.');
+      if (amount < ONLINE_MIN) throw new Error('Le paiement en ligne commence à 1 €.');
+      if (amount > 100_000) throw new Error('Montant trop élevé pour un paiement en ligne : vois la trésorerie.');
+    } else {
+      if (!acct().prepaid) throw new Error('La recharge du compte n\'est pas ouverte.');
+      if (!Number.isInteger(topup) || topup < ONLINE_MIN) throw new Error('La recharge commence à 1 €.');
+      if (topup > TOPUP_MAX) throw new Error('Recharge limitée à 200 € : au-delà, vois la trésorerie.');
+      amount = topup;
+    }
+    db().payments.push({ id: uid(), member_id: m.id, amount, method: 'online', status: 'validated', declared_by: m.id, decided_by: null, created_at: iso(), decided_at: iso(), seen_at: null, seen_by: null });
+    saved();
+    return null;
+  };
+  const linkMember = (key: string): Member => {
+    const l = links().find(x => x.key === key && !x.revoked_at), m = l && members().find(x => x.id === l.member_id && x.active);
+    if (!l || !m) throw new Error('Ce QR code n\'est plus valable : demande-en un nouveau à l\'équipe.');
+    l.used_at = iso();
+    return m;
   };
   const onlineRecent = () => recent(db().payments.filter(p => p.method === 'online' && Date.parse(p.created_at) > now() - 60 * 86_400_000), 100)
     .map(p => ({ ...payment(p), seen: !!p.seen_at, seen_by: name(p.seen_by ?? null) }));
@@ -163,8 +203,8 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       const from = eveningStart(now()), t = new Map<string, number>();
       for (const l of db().lines) if (alive(l) && l.item_id && Date.parse(l.created_at) >= from) t.set(`${l.member_id}/${l.item_id}`, (t.get(`${l.member_id}/${l.item_id}`) ?? 0) + 1);
       return {
-        items: items(), queued: 0, payNow: true,
-        people: members().filter(m => m.active).map(({ id, name: n }) => ({ id, name: n })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+        items: items(), queued: 0, payNow: true, dual: acct().dualPrice, extra: acct().stdExtra,
+        people: members().filter(m => m.active).map(m => ({ id: m.id, name: m.name, premium: premium(m) })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
         tally: [...t].map(([k, n]) => ({ member_id: k.split('/')[0], item_id: k.split('/')[1], n })),
       };
     },
@@ -174,14 +214,15 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       const m = person(memberId), i = find(db().items, item.id);
       if (!m.active) throw new Error('Cet adhérent n\'existe plus.');
       if (!i.active) throw new Error('Ce produit n\'est plus proposé.');
-      // Ni payée tout de suite, ni couverte par le solde : sur l'ardoise, si c'est permis.
-      if (!paid && i.price > 0 && coverOf(slateOf(db(), m)) < i.price) {
+      // Au prix de l'adhérent ; ni payée tout de suite, ni couverte par le solde : sur l'ardoise, si c'est permis.
+      const price = priceOf(i, m);
+      if (!paid && price > 0 && coverOf(slateOf(db(), m)) < price) {
         if (!creditOk(m.id)) throw new Error(BLOCKED.closed);
         if (i.alcohol && acct().alcoholCash) throw new Error(BLOCKED.alcohol);
       }
       const id = uid(), at = iso(), by_kiosk = kiosk ? 'demo-kiosk' : null;
-      db().lines.push({ id, member_id: m.id, item_id: i.id, label: i.name, price: i.price, guest, by_member: kiosk ? null : me!.id, by_kiosk, created_at: at, cancelled_at: null });
-      if (paid && i.price > 0) db().payments.push({ id: uid(), member_id: m.id, amount: i.price, method: 'cash', status: 'pending', declared_by: kiosk ? null : me!.id, decided_by: null, created_at: at, decided_at: null, line_id: id, by_kiosk });
+      db().lines.push({ id, member_id: m.id, item_id: i.id, label: i.name, price, guest, by_member: kiosk ? null : me!.id, by_kiosk, created_at: at, cancelled_at: null });
+      if (paid && price > 0) db().payments.push({ id: uid(), member_id: m.id, amount: price, method: 'cash', status: 'pending', declared_by: kiosk ? null : me!.id, decided_by: null, created_at: at, decided_at: null, line_id: id, by_kiosk });
       saved();
       return { id, queued: false };
     },
@@ -255,9 +296,10 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       for (const r of mine) r.seen_at = iso();
       saved();
     },
-    async saveItem({ id, name: n, emoji, price, active, alcohol }) {
+    async saveItem({ id, name: n, emoji, price, active, alcohol, price_std }) {
       needManager();
-      const clean = { name: n.trim().slice(0, 30), emoji: emoji.trim().slice(0, 8), price, active, ...(alcohol === undefined ? {} : { alcohol }) };
+      if (price_std !== undefined && price_std !== null && (!Number.isInteger(price_std) || price_std < 0 || price_std > 10_000)) throw new Error('Prix non premium invalide.');
+      const clean = { name: n.trim().slice(0, 30), emoji: emoji.trim().slice(0, 8), price, active, ...(alcohol === undefined ? {} : { alcohol }), ...(price_std === undefined ? {} : { price_std }) };
       if (!clean.name) throw new Error('Indique le nom du produit.');
       if (!Number.isInteger(price) || price < 0 || price > 10_000) throw new Error('Prix invalide.');
       if (id) Object.assign(find(db().items, id), clean);
@@ -280,25 +322,32 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       saved();
     },
     // La page HelloAsso n'existe pas dans la démo : le paiement est fait tout de suite.
-    async payOnline(topup) {
-      const me = needMe();
-      if (!onlineOn()) throw new Error('Le paiement en ligne n\'est pas activé.');
-      let amount: number;
-      if (topup === undefined) {
-        const s = slateOf(db(), me);
-        amount = s.taken - s.paid - s.pending;
-        if (amount <= 0) throw new Error('Rien à payer : ton ardoise est à jour.');
-        if (amount < ONLINE_MIN) throw new Error('Le paiement en ligne commence à 1 €.');
-        if (amount > 100_000) throw new Error('Montant trop élevé pour un paiement en ligne : vois la trésorerie.');
-      } else {
-        if (!acct().prepaid) throw new Error('La recharge du compte n\'est pas ouverte.');
-        if (!Number.isInteger(topup) || topup < ONLINE_MIN) throw new Error('La recharge commence à 1 €.');
-        if (topup > TOPUP_MAX) throw new Error('Recharge limitée à 200 € : au-delà, vois la trésorerie.');
-        amount = topup;
-      }
-      db().payments.push({ id: uid(), member_id: me.id, amount, method: 'online', status: 'validated', declared_by: me.id, decided_by: null, created_at: iso(), decided_at: iso(), seen_at: null, seen_by: null });
+    async payOnline(topup) { return checkoutFor(needMe(), topup); },
+    async payByLink(key, topup) { return checkoutFor(linkMember(key), topup); },
+    async paylinkInfo(key) {
+      const m = linkMember(key);
+      return structuredClone({ name: m.name, slate: slateOf(db(), m), lines: linesOf(m.id).slice(0, 15), online: onlineOn(), prepaid: acct().prepaid, payInfo: db().settings.payInfo, credit: creditOk(m.id) });
+    },
+    async paylinkCreate(memberId) {
+      const me = needManager(), m = person(memberId);
+      if (!m.active) throw new Error('Cet adhérent n\'existe plus.');
+      if (premium(m)) throw new Error(`${m.name} a l'application : il paie depuis son compte.`);
+      for (const l of links()) if (l.member_id === memberId && !l.revoked_at) l.revoked_at = iso();
+      const key = Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+      (db().paylinks ??= []).push({ id: uid(), member_id: memberId, key, created_by: me.id, created_at: iso(), used_at: null, revoked_at: null });
       saved();
-      return null;
+      return key;
+    },
+    async paylinkRevoke(memberId) {
+      needManager();
+      for (const l of links()) if (l.member_id === memberId && !l.revoked_at) l.revoked_at = iso();
+      saved();
+    },
+    async setTarifs({ dual, extra, creditStd }) {
+      needManager();
+      if (extra !== undefined && (!Number.isInteger(extra) || extra < 0 || extra > 10_000)) throw new Error('Supplément invalide.');
+      db().account = { ...acct(), dualPrice: dual ?? acct().dualPrice, stdExtra: extra ?? acct().stdExtra, creditStd: creditStd ?? acct().creditStd };
+      saved();
     },
     async confirmOnline() { throw new Error('Indisponible en mode démo.'); },
     async setOnline(on) { needValidator(); db().online = on; saved(); },
@@ -322,7 +371,11 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       const me = needManager();
       if (memberId === me.id) throw new Error('Quelqu\'un d\'autre de l\'équipe doit s\'en occuper.');
       person(memberId);
-      if (creditOk(memberId) === allowed) return;
+      // Rien ne change : pas de ligne de plus dans le journal.
+      const last = credits().filter(c => c.member_id === memberId).at(-1);
+      if (allowed === null) { if (!last || last.allowed === null) return; }
+      else if (last && last.allowed !== null) { if (last.allowed === allowed) return; }
+      else if (creditOk(memberId) === allowed) return;
       (db().credit ??= []).push({ id: Math.max(0, ...credits().map(c => c.id)) + 1, member_id: memberId, allowed, by_member: me.id, created_at: iso() });
       saved();
     },
@@ -388,7 +441,7 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
         ...db().payments.map((p): Ev => ({ at: p.created_at, ord: 2, id: p.id, member_id: p.member_id, name: '', kind: 'payment',
           label: p.line_id ? 'Payé avec la conso' : p.method === 'online' ? 'Paiement HelloAsso' : 'Paiement', method: p.method, amount: p.amount, status: p.status,
           counts: p.status === 'validated', balance: null, by: kioskName(p.by_kiosk) ?? name(p.declared_by), decided_by: name(p.decided_by) })),
-        ...credits().map((c): Ev => ({ at: c.created_at, ord: 3, id: '', member_id: c.member_id, name: '', kind: 'credit', label: c.allowed ? 'Ardoise rouverte' : 'Ardoise fermée',
+        ...credits().map((c): Ev => ({ at: c.created_at, ord: 3, id: '', member_id: c.member_id, name: '', kind: 'credit', label: c.allowed === null ? 'Ardoise : règle générale' : c.allowed ? 'Ardoise rouverte' : 'Ardoise fermée',
           method: null, amount: 0, status: 'ok', counts: false, balance: null, by: name(c.by_member), decided_by: null })),
       ].sort((a, b) => a.at.localeCompare(b.at) || a.ord - b.ord || a.id.localeCompare(b.id));
       const run = new Map<string, number>();
