@@ -161,6 +161,7 @@ export function createDemoApi(): DemoApi {
     async signUp() { throw new Error('La création de compte n\'existe pas en mode démo.'); },
     async signOut() { api.setRole('anon'); },
     async resetPassword() { throw new Error('Indisponible en mode démo.'); },
+    async invoke() { throw new Error('Indisponible en mode démo.'); },
     async updatePassword() { throw new Error('Indisponible en mode démo.'); },
 
     async select<T>(table: TableName, q: Query = {}) {

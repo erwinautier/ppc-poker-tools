@@ -1,5 +1,5 @@
 import { useBar } from '../lib/barContext';
-import { isLate, money } from '../lib/bar';
+import { isLate, money, unseen } from '../lib/bar';
 import { entriesOf, knockoutsOf, listChampionships, listTournaments, useClub, useLoad } from '../lib/club';
 import { standings } from '../lib/scoring';
 import * as f from '../lib/format';
@@ -10,6 +10,7 @@ export function Home() {
   const { me, user, account, pending, request, isStaff } = useClub();
   const { data: tab } = useBar();
   const toCheck = tab?.validate ? tab.team?.pending.length ?? 0 : 0;
+  const cards = unseen(tab);
   const q = useLoad(async () => {
     const [tournaments, championships] = await Promise.all([listTournaments(), listChampionships()]);
     const active = championships.filter(c => c.status === 'active').slice(0, 2);
@@ -53,6 +54,12 @@ export function Home() {
         <div className="card note row between">
           <span>{toCheck > 1 ? `${toCheck} paiements de la buvette attendent` : 'Un paiement de la buvette attend'} ta validation.</span>
           <a className="btn" href="#/buvette/suivi">{toCheck > 1 ? 'Voir les paiements' : 'Voir le paiement'}</a>
+        </div>
+      )}
+      {cards > 0 && (
+        <div className="card note row between">
+          <span>{cards > 1 ? `${cards} paiements par carte sont arrivés` : 'Un paiement par carte est arrivé'} à la buvette.</span>
+          <a className="btn" href="#/buvette/suivi">{cards > 1 ? 'Les voir' : 'Le voir'}</a>
         </div>
       )}
       {pending > 0 && (

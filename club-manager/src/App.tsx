@@ -3,12 +3,13 @@ import { getDA, logoFile, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
 import { mountLock, rememberAccess, takeReturn, type Access } from '../../shared/ppc-acces.js';
 import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
+import { haReturn, unseen } from './lib/bar';
 import { BarReminder } from './components/BarReminder';
 import { BarPage } from './pages/Bar';
 import { BarCounter } from './pages/BarCounter';
 import type { DemoRole } from './lib/demoApi';
 import { useRoute } from './lib/router';
-import { Icon, Loading, UiProvider, useConfirm, type IconName } from './components/ui';
+import { Empty, Icon, Loading, UiProvider, useConfirm, type IconName } from './components/ui';
 import { Home } from './pages/Home';
 import { Tournaments } from './pages/Tournaments';
 import { TournamentPage } from './pages/Tournament';
@@ -71,7 +72,12 @@ function Shell() {
   function page() {
     // Sans compte validé : seules la connexion et la page d'un tournoi (liens de « Rejoindre »)
     // restent ouvertes ; l'horloge grand écran et la tablette du comptoir passent plus haut.
-    if (club.account !== 'ok' && a !== 'compte' && !(a === 't' && b && c !== 'modifier')) return <MembersOnly />;
+    if (club.account !== 'ok' && a !== 'compte' && !(a === 't' && b && c !== 'modifier')) {
+      // Retour de HelloAsso sans session : la fenêtre que l'appli installée (iPhone surtout)
+      // ouvre pour le paiement. Le paiement est confirmé au serveur par HelloAsso lui-même.
+      const back = haReturn(location.search);
+      return back ? <HaBack kind={back.kind} /> : <MembersOnly />;
+    }
     const staffOnly = (node: React.ReactNode) => club.isStaff ? node : <Forbidden />;
     const adminOnly = (node: React.ReactNode) => club.isAdmin ? node : <Forbidden who="administrateurs" />;
     switch (a) {
@@ -92,6 +98,26 @@ function Shell() {
   }
 }
 
+const HA_BACK = {
+  paid: ['Paiement transmis à HelloAsso', 'HelloAsso le confirme au club, et ton solde se met à jour tout seul dans l\'appli, en général en quelques secondes.'],
+  back: ['Paiement abandonné', 'Rien n\'a été payé.'],
+  error: ['Le paiement n\'a pas abouti', 'Rien n\'a été payé. Tu peux réessayer depuis l\'appli, ou payer autrement.'],
+} as const;
+
+/** Retour de HelloAsso là où l'on n'est pas connecté : on dit quoi faire, sans cadenas. */
+function HaBack({ kind }: { kind: keyof typeof HA_BACK }) {
+  const [title, text] = HA_BACK[kind];
+  return (
+    <Empty title={title}>
+      <div className="stack" style={{ gap: 10, justifyItems: 'center', maxWidth: 460 }}>
+        <p>{text}</p>
+        <p className="muted">Tu viens de l'appli installée sur ton téléphone ? Ferme cette fenêtre (« OK » ou « Terminé », en haut) pour y revenir.</p>
+        <a className="btn" href="#/compte">Me connecter ici</a>
+      </div>
+    </Empty>
+  );
+}
+
 /** Cadenas commun à la suite (shared/ppc-acces.js), dans la page du Club. */
 function MembersOnly() {
   const { user, account } = useClub();
@@ -110,23 +136,23 @@ function Forbidden({ who = 'gestionnaires' }: { who?: string }) {
   );
 }
 
-const Badge = ({ n = 0, what = '' }: { n?: number; what?: string }) => n > 0 ? <span className="badge"><span aria-hidden="true">{n}</span><span className="sr-only">, {n} {what}{n > 1 ? 's' : ''} à valider</span></span> : null;
+const Badge = ({ n = 0, what = '', tail = 'à valider' }: { n?: number; what?: string; tail?: string }) => n > 0 ? <span className="badge"><span aria-hidden="true">{n}</span><span className="sr-only">, {n} {what}{n > 1 ? 's' : ''} {tail}</span></span> : null;
 
 function TopBar({ section }: { section: string }) {
   const da = useSyncExternalStore(subscribeDA, getDA);
   const { isStaff, me, user, pending } = useClub();
   const { data: d } = useBar();
   const showBar = !!d && !!me;
-  const barCount = d?.validate ? d.team?.pending.length ?? 0 : 0;
+  const barCount = (d?.validate ? d.team?.pending.length ?? 0 : 0) + unseen(d);
   const member = useClub().account === 'ok';
-  const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; desktop?: boolean }[] = !member ? [
+  const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; tail?: string; desktop?: boolean }[] = !member ? [
     // Sans compte validé : le Club est sous cadenas, il ne reste que la connexion.
     { href: '#/compte', label: user ? 'Mon compte' : 'Connexion', short: user ? 'Compte' : 'Connexion', icon: 'user', on: section === 'compte' },
   ] : [
     { href: '#/', label: 'Accueil', icon: 'home', on: section === '' },
     { href: '#/tournois', label: 'Tournois', icon: 'calendar', on: section === 'tournois' || section === 't' },
     { href: '#/championnats', label: 'Championnats', short: 'Classement', icon: 'trophy', on: section === 'championnats' || section === 'c' },
-    ...(showBar ? [{ href: '#/buvette', label: 'Buvette', icon: 'cup' as const, on: section === 'buvette', count: barCount, what: 'paiement' }] : []),
+    ...(showBar ? [{ href: '#/buvette', label: 'Buvette', icon: 'cup' as const, on: section === 'buvette', count: barCount, what: 'paiement', tail: 'à traiter' }] : []),
     ...(isStaff ? [
       // Sept entrées ne tiennent pas sur un téléphone : les structures passent par la page Tournois.
       { href: '#/structures', label: 'Structures', short: 'Blindes', icon: 'layers' as const, on: section === 'structures', desktop: showBar },
@@ -144,13 +170,13 @@ function TopBar({ section }: { section: string }) {
           </a>
           <span className="spacer" />
           <nav className="nav" aria-label="Navigation principale">
-            {items.map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={17} />{i.label}<Badge n={i.count} what={i.what} /></a>)}
+            {items.map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={17} />{i.label}<Badge n={i.count} what={i.what} tail={i.tail} /></a>)}
           </nav>
           <button type="button" className="ppc-da-switch" onClick={toggleDA} title="Changer de direction artistique" aria-label="Changer de direction artistique" />
         </div>
       </header>
       <nav className="bottomnav" aria-label="Navigation principale">
-        {items.filter(i => !i.desktop).map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={21} />{i.short ?? i.label}<Badge n={i.count} what={i.what} /></a>)}
+        {items.filter(i => !i.desktop).map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={21} />{i.short ?? i.label}<Badge n={i.count} what={i.what} tail={i.tail} /></a>)}
       </nav>
     </>
   );

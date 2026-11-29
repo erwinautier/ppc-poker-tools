@@ -20,7 +20,8 @@ export interface BarLine {
   queued?: boolean;
 }
 
-export type PayMethod = 'cash' | 'transfer' | 'other';
+/** « online » : payé par carte sur HelloAsso, jamais déclaré à la main (008_club_bar_online.sql). */
+export type PayMethod = 'cash' | 'transfer' | 'other' | 'online';
 export type PayStatus = 'pending' | 'validated' | 'refused';
 export interface BarPayment {
   id: string;
@@ -84,7 +85,38 @@ export interface BarData {
   team: { slates: Slate[]; pending: BarPayment[] } | null;
   /** Consos gardées sur l'appareil faute de réseau. */
   queued: number;
+  /** Paiement en ligne ; nul tant que le script 008 n'est pas exécuté. */
+  online: Online | null;
 }
+
+/** Un paiement en ligne, vu par l'équipe : la trésorerie le marque comme vu. */
+export interface OnlinePayment extends BarPayment { seen: boolean; seen_by: string | null }
+export interface Online {
+  /** Activé dans les réglages par la trésorerie ou un administrateur. */
+  on: boolean;
+  /** Pour l'équipe : les paiements en ligne des 60 derniers jours. */
+  recent: OnlinePayment[] | null;
+}
+/** Retour de HelloAsso : payé, ou pas encore confirmé (l'avis de HelloAsso suivra). */
+export type OnlineStatus = 'paid' | 'open';
+/** À partir de 1 €, comme la base. */
+export const ONLINE_MIN = 100;
+/**
+ * Retour de HelloAsso dans l'adresse : ?checkoutIntentId=…&code=succeeded (payé), ?ha=retour
+ * (abandon), ?ha=erreur (échec). Lu à la main : HelloAsso ajoute ses paramètres à notre adresse.
+ */
+export function haReturn(search: string): { id: string | null; kind: 'paid' | 'back' | 'error' } | null {
+  const id = /[?&]checkoutIntentId=(\d+)/.exec(search)?.[1] ?? null;
+  const ha = /[?&]ha=([a-z]+)/.exec(search)?.[1];
+  if (ha === 'retour') return { id, kind: 'back' };
+  if (ha === 'erreur' || /[?&]error=/.test(search)) return { id, kind: 'error' };
+  // Sur l'adresse de retour, HelloAsso dit « succeeded » ; tout autre code est un échec.
+  const code = /[?&]code=([A-Za-z]+)/.exec(search)?.[1];
+  if (id && code && code.toLowerCase() !== 'succeeded') return { id, kind: 'error' };
+  return id ? { id, kind: 'paid' } : null;
+}
+/** Les paiements en ligne que la trésorerie n'a pas encore vus. */
+export const unseen = (d: BarData | null | undefined) => d?.validate ? d.online?.recent?.filter(p => !p.seen).length ?? 0 : 0;
 
 /** Le comptoir : les noms, les produits, les traits de la soirée, et rien d'autre. */
 export interface Counter {
@@ -96,7 +128,7 @@ export interface Counter {
 export interface Kiosk { id: string; name: string; created_at: string; used_at: string | null }
 export interface ItemStat { label: string; count: number; amount: number; guests: number }
 
-export const METHOD: Record<PayMethod, string> = { cash: 'Espèces', transfer: 'Virement', other: 'Autre' };
+export const METHOD: Record<PayMethod, string> = { cash: 'Espèces', transfer: 'Virement', other: 'Autre', online: 'Carte, en ligne' };
 /** Une conso notée par erreur s'annule soi-même pendant ce délai. */
 export const UNDO_MINUTES = 10;
 
@@ -152,6 +184,13 @@ export interface BarApi {
   saveItem(item: Pick<BarItem, 'name' | 'emoji' | 'price' | 'active'> & { id?: string }): Promise<void>;
   moveItem(id: string, by: -1 | 1): Promise<void>;
   saveSettings(s: BarSettings): Promise<void>;
+  /** Ouvre un paiement par carte du montant de l'ardoise : l'adresse de la page HelloAsso, ou rien si c'est déjà payé (démo). */
+  payOnline(): Promise<string | null>;
+  /** Au retour de HelloAsso. */
+  confirmOnline(checkoutIntentId: string): Promise<{ status: OnlineStatus; amount: number }>;
+  setOnline(on: boolean): Promise<void>;
+  /** La trésorerie a vu les paiements en ligne. */
+  onlineSeen(): Promise<void>;
   kiosks(): Promise<Kiosk[]>;
   /** Rend la clé, montrée une seule fois. */
   createKiosk(name: string): Promise<string>;

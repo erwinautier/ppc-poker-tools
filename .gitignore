@@ -6,3 +6,7 @@ poker-trainer/node_modules/
 poker-trainer/dist/
 .DS_Store
 *.local
+
+# Supabase CLI (fichiers de travail) et secrets : jamais dans le dépôt public
+**/supabase/.temp/
+*.env

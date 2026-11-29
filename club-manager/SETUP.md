@@ -48,7 +48,8 @@ apparaît alors pour les adhérents. Ensuite, dans l'application :
    code avec la tablette. Le lien n'est montré qu'une fois ; on peut le retirer.
 
 Sans ce script, l'application marche comme avant. Si tu relances `001_club.sql`, relance
-ensuite `002_club_accounts.sql`, `003_club_bar.sql`, `004_club_hu.sql` puis `006_club_join_page.sql`.
+ensuite `002_club_accounts.sql`, `003_club_bar.sql`, `004_club_hu.sql`, `006_club_join_page.sql` puis
+`008_club_bar_online.sql`.
 
 ## 2 quater. Jouer des tournois heads-up
 
@@ -94,6 +95,83 @@ doit afficher `fonctions_carnet = 5` et `votes_par_question = 1`.
 Sans ce script, l'onglet **Club** du carnet montre les mains mais refuse les votes et les
 publications (« Base à mettre à jour »). Une fois ce script passé, ne relance plus
 `005_carnet.sql` : il s'arrêterait sur une erreur, sans rien changer.
+
+## 2 octies. Proposer le paiement par carte à la buvette (HelloAsso)
+
+L'adhérent règle son ardoise par carte sur HelloAsso (gratuit pour le club ; HelloAsso
+propose au payeur une contribution volontaire, facultative). Le paiement est déduit de
+l'ardoise dès que HelloAsso le confirme, sans validation, et la trésorerie le voit dans
+**Buvette > Suivi** jusqu'à ce qu'elle le marque comme vu. Le club ne voit jamais les cartes.
+
+Deux fonctions serveur font le lien (`supabase/functions`) : `bar-pay` ouvre le paiement
+pour l'adhérent connecté, `bar-helloasso` reçoit l'avis de HelloAsso. Elles seules
+détiennent la clé HelloAsso, et elles relisent chaque paiement chez HelloAsso avant de
+solder l'ardoise. Le montant est toujours l'ardoise du moment, calculée par la base.
+
+**Si tu peux, commence par l'environnement de test** (fausses cartes, aucun argent réel),
+puis refais les étapes 1, 3 et 4 avec le vrai compte. Sinon, va droit au vrai compte : rien
+n'apparaît pour les adhérents tant que l'option n'est pas activée (étape 5), et le premier
+essai est un vrai paiement de 1 € sur ta propre ardoise.
+
+1. **Compte HelloAsso.** Test : crée une association sur `https://auth.helloasso-sandbox.com/inscription`
+   et fais-la vérifier avec un dossier fictif (API « Toolbox » du bac à sable). Réel : le
+   compte du club, déjà vérifié par HelloAsso (représentant légal, statuts, RIB au nom du
+   club) s'il encaisse déjà les adhésions. Avec un accès administrateur, dans
+   **Mon compte > Intégrations et API**, génère la clé si aucune
+   n'existe (sinon ne la régénère pas : une autre intégration du club s'en sert peut-être),
+   puis note le *client id*, le *client secret*, et le nom court du club dans l'adresse
+   `helloasso.com/associations/<nom-court>`.
+2. **La base.** Dans l'éditeur SQL, exécute `supabase/008_club_bar_online.sql`. Le bilan
+   affiche `paiement_en_ligne_active = false` et `fonctions = 3`.
+3. **Les fonctions serveur**, depuis le dossier `club-manager` (Node suffit, pas besoin de
+   Docker) :
+
+   ```bash
+   npx supabase@2.58.5 login
+   ```
+
+   ```bash
+   npx supabase@2.58.5 functions deploy bar-pay --project-ref kbkxzvsgusakjgmnbbmx --use-api
+   ```
+
+   ```bash
+   npx supabase@2.58.5 functions deploy bar-helloasso --project-ref kbkxzvsgusakjgmnbbmx --use-api --no-verify-jwt
+   ```
+
+   Puis les secrets, dans un fichier **hors du dépôt** (par exemple `~/helloasso.env`,
+   jamais commité) :
+
+   ```
+   HELLOASSO_CLIENT_ID=…
+   HELLOASSO_CLIENT_SECRET=…
+   HELLOASSO_ORGANIZATION=<nom-court>
+   HELLOASSO_SANDBOX=true
+   SITE_URLS=https://www.penthievre-poker-club.fr,https://ppc-poker-tools.vercel.app
+   ```
+
+   ```bash
+   npx supabase@2.58.5 secrets set --project-ref kbkxzvsgusakjgmnbbmx --env-file ~/helloasso.env
+   ```
+
+   Ensuite, supprime le fichier (`rm ~/helloasso.env`) : la clé reste dans Supabase, et elle
+   donne accès aux données du compte HelloAsso du club (commandes, payeurs).
+
+   `HELLOASSO_SANDBOX=true` pour le test, `false` pour le vrai compte. `SITE_URLS` : les
+   adresses de la suite, séparées par des virgules, l'adresse principale d'abord ; on revient
+   de HelloAsso sur celle d'où l'on est parti (la session est propre à chaque adresse).
+4. **L'avis de HelloAsso.** Dans **Mon compte > Intégrations et API**, URL de notification :
+   `https://kbkxzvsgusakjgmnbbmx.supabase.co/functions/v1/bar-helloasso` (HelloAsso en accepte
+   cinq ; les autres avis du compte, adhésions comprises, y sont ignorés sans erreur).
+5. **Dans l'application** : **Buvette > Tarifs et réglages > Paiement par carte**, la
+   trésorerie ou un administrateur active « Proposer le paiement par carte ». Le bouton
+   **Payer par carte** apparaît alors sur l'ardoise (à partir de 1 €) et dans les rappels.
+
+Essai : note une conso, **Payer par carte**, paie avec une carte de test (vrai compte : ta
+propre carte, pour 1 €) ; au retour, l'ardoise est soldée et le paiement apparaît dans **Suivi**. Si quelqu'un ferme la
+page avant le retour, l'avis de HelloAsso solde l'ardoise quand même.
+
+Sans ce script ni ces fonctions, la buvette marche comme avant (espèces, virement). Si tu
+relances `003_club_bar.sql`, relance ensuite `008_club_bar_online.sql`.
 
 ## 3. Autoriser le lien « mot de passe oublié »
 
@@ -157,3 +235,5 @@ npm --prefix club-manager test
 
 `npm test` vérifie le moteur (horloge, points, primes, tables) et exécute le script SQL
 et les droits dans un vrai PostgreSQL embarqué (PGlite), sans toucher à Supabase.
+Le paiement par carte y est vérifié de bout en bout (base, fonctions serveur, application)
+avec un faux HelloAsso : `tests/online.test.ts`. Aucun appel ne sort de la machine.

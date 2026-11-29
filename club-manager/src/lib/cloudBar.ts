@@ -1,6 +1,6 @@
 /** Buvette sur la vraie base : les fonctions de 003_club_bar.sql, et les consos gardées sans réseau. */
 import { DbError, MissingRpc, type Api } from './api';
-import { bySize, totals, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type RawSlate } from './bar';
+import { bySize, totals, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type Online, type OnlineStatus, type RawSlate } from './bar';
 import { createQueue, type Op, type Queue } from './barQueue';
 import { kioskKey } from './kiosk';
 
@@ -71,7 +71,12 @@ export function createCloudBar(api: Api): BarApi {
       if (!who) return null;
       let raw: Raw;
       try {
-        raw = await api.rpc<Raw>('club_bar_load');
+        // Paiement en ligne : absent tant que le script 008 n'est pas exécuté.
+        const [r, online] = await Promise.all([
+          api.rpc<Raw>('club_bar_load'),
+          api.rpc<Online>('club_bar_online').catch(e => { if (e instanceof MissingRpc) return null; throw e; }),
+        ]);
+        raw = { ...r, online };
         last = { who, raw };
       } catch (e) {
         if (e instanceof MissingRpc) return null;
@@ -132,6 +137,10 @@ export function createCloudBar(api: Api): BarApi {
     saveItem: i => api.rpc('club_bar_save_item', { p_id: i.id ?? null, p_name: i.name, p_emoji: i.emoji, p_price: i.price, p_active: i.active }),
     moveItem: (p_id, p_by) => api.rpc('club_bar_move_item', { p_id, p_by }),
     saveSettings: s => api.rpc('club_bar_save_settings', { p_alert: s.alert, p_days: s.days, p_pay_info: s.payInfo }),
+    payOnline: async () => (await api.invoke<{ url: string }>('bar-pay', { action: 'start' })).url,
+    confirmOnline: checkoutIntentId => api.invoke<{ status: OnlineStatus; amount: number }>('bar-pay', { action: 'confirm', checkoutIntentId }),
+    setOnline: p_on => api.rpc('club_bar_set_online', { p_on }),
+    onlineSeen: () => api.rpc('club_bar_online_seen'),
     kiosks: () => api.rpc<Kiosk[]>('club_bar_kiosks'),
     createKiosk: p_name => api.rpc<string>('club_bar_create_kiosk', { p_name }),
     revokeKiosk: p_id => api.rpc('club_bar_revoke_kiosk', { p_id }),

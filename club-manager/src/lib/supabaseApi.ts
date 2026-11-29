@@ -130,6 +130,19 @@ export function createSupabaseApi(): Api {
       check(error);
       return data as T;
     },
+    async invoke<T>(fn: string, body: object) {
+      const { data, error } = await sb.functions.invoke(fn, { body });
+      if (!error) return data as T;
+      if (error.name === 'FunctionsFetchError') throw new Error('Failed to fetch');
+      // Le message de la fonction, s'il y en a un.
+      const res = (error as { context?: unknown }).context;
+      if (res instanceof Response) {
+        if (res.status === 404) throw new Error('Le paiement en ligne n\'est pas encore installé sur le serveur.');
+        const j = await res.json().catch(() => null) as { error?: unknown } | null;
+        if (typeof j?.error === 'string') throw new Error(j.error);
+      }
+      throw new Error(error.message);
+    },
 
     watch(cb) {
       watchers.add(cb);

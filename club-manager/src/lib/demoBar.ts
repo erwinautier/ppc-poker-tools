@@ -1,5 +1,5 @@
 /** Buvette de la démo : les règles de 003_club_bar.sql, dans le navigateur. */
-import { canUndo, bySize, totals, UNDO_MINUTES, type BarApi, type BarItem, type BarLine, type BarPayment, type BarSettings, type Kiosk, type PayMethod, type PayStatus, type RawSlate } from './bar';
+import { canUndo, bySize, totals, ONLINE_MIN, UNDO_MINUTES, type BarApi, type BarItem, type BarLine, type BarPayment, type BarSettings, type Kiosk, type PayMethod, type PayStatus, type RawSlate } from './bar';
 import type { Member } from './types';
 
 export interface LineRow {
@@ -9,9 +9,11 @@ export interface LineRow {
 export interface PaymentRow {
   id: string; member_id: string; amount: number; method: PayMethod; status: PayStatus;
   declared_by: string | null; decided_by: string | null; created_at: string; decided_at: string | null;
+  /** Paiement en ligne : vu par la trésorerie. */
+  seen_at?: string | null; seen_by?: string | null;
 }
 export interface ReminderRow { id: string; member_id: string; amount: number; by_member: string | null; created_at: string; seen_at: string | null }
-export interface BarDb { items: BarItem[]; lines: LineRow[]; payments: PaymentRow[]; reminders: ReminderRow[]; settings: BarSettings; kiosks: Kiosk[] }
+export interface BarDb { items: BarItem[]; lines: LineRow[]; payments: PaymentRow[]; reminders: ReminderRow[]; settings: BarSettings; kiosks: Kiosk[]; /** Paiement en ligne activé (008) ; ouvert par défaut dans la démo. */ online?: boolean }
 
 const alive = (l: LineRow) => l.cancelled_at === null;
 
@@ -76,6 +78,9 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
   const linesOf = (id: string) => recent(db().lines.filter(l => l.member_id === id), 60).map(line);
   const paymentsOf = (id: string) => recent(db().payments.filter(p => p.member_id === id), 30).map(payment);
   const items = () => structuredClone(db().items).sort((a, b) => a.sort - b.sort);
+  const onlineOn = () => db().online ?? true;
+  const onlineRecent = () => recent(db().payments.filter(p => p.method === 'online' && Date.parse(p.created_at) > now() - 60 * 86_400_000), 100)
+    .map(p => ({ ...payment(p), seen: !!p.seen_at, seen_by: name(p.seen_by ?? null) }));
 
   return {
     watch,
@@ -83,6 +88,7 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       const me = needMe(), manage = manager(me);
       return structuredClone({
         items: items(), settings: db().settings, manage, validate: validator(me), queued: 0,
+        online: { on: onlineOn(), recent: manage ? onlineRecent() : null },
         slate: totals(slateOf(db(), me)), lines: linesOf(me.id), payments: paymentsOf(me.id),
         team: manage ? { slates: slates(db(), members()).map(totals).sort(bySize), pending: recent(db().payments.filter(p => p.status === 'pending'), 200).map(payment) } : null,
       });
@@ -204,6 +210,25 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       needManager();
       if (!Number.isInteger(s.alert) || s.alert < 0 || !Number.isInteger(s.days) || s.days < 1) throw new Error('Réglage invalide.');
       db().settings = { ...s, payInfo: s.payInfo.trim().slice(0, 200) };
+      saved();
+    },
+    // La page HelloAsso n'existe pas dans la démo : le paiement est fait tout de suite.
+    async payOnline() {
+      const me = needMe();
+      if (!onlineOn()) throw new Error('Le paiement en ligne n\'est pas activé.');
+      const s = slateOf(db(), me), open = s.taken - s.paid - s.pending;
+      if (open <= 0) throw new Error('Rien à payer : ton ardoise est à jour.');
+      if (open < ONLINE_MIN) throw new Error('Le paiement en ligne commence à 1 €.');
+      if (open > 100_000) throw new Error('Montant trop élevé pour un paiement en ligne : vois la trésorerie.');
+      db().payments.push({ id: uid(), member_id: me.id, amount: open, method: 'online', status: 'validated', declared_by: me.id, decided_by: null, created_at: iso(), decided_at: iso(), seen_at: null, seen_by: null });
+      saved();
+      return null;
+    },
+    async confirmOnline() { throw new Error('Indisponible en mode démo.'); },
+    async setOnline(on) { needValidator(); db().online = on; saved(); },
+    async onlineSeen() {
+      const me = needValidator();
+      for (const p of db().payments) if (p.method === 'online' && !p.seen_at) Object.assign(p, { seen_at: iso(), seen_by: me.id });
       saved();
     },
     async kiosks() { needStaff(); return structuredClone(db().kiosks); },

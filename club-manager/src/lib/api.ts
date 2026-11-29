@@ -24,6 +24,7 @@ export type Rpc =
   | 'club_bar_declare' | 'club_bar_withdraw' | 'club_bar_decide' | 'club_bar_receive' | 'club_bar_adjust'
   | 'club_bar_remind' | 'club_bar_seen' | 'club_bar_save_item' | 'club_bar_move_item' | 'club_bar_save_settings'
   | 'club_bar_kiosks' | 'club_bar_create_kiosk' | 'club_bar_revoke_kiosk'
+  | 'club_bar_online' | 'club_bar_set_online' | 'club_bar_online_seen'
   | 'club_save_join_faq';
 
 export interface Api {
@@ -42,6 +43,8 @@ export interface Api {
   update(table: TableName, id: string, patch: object): Promise<void>;
   remove(table: TableName, id: string): Promise<void>;
   rpc<T = void>(fn: Rpc, args?: object): Promise<T>;
+  /** Fonction serveur (supabase/functions), avec la session de la personne connectée. */
+  invoke<T>(fn: 'bar-pay', body: object): Promise<T>;
   /** Prévient à chaque changement d'un tournoi (inscriptions et éliminations comprises). */
   watch(cb: (tournamentId: string | null) => void): () => void;
   /** Prévient à chaque changement de la buvette. */

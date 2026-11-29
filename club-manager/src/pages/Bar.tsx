@@ -11,7 +11,8 @@ import { messageOf } from '../lib/api';
 import { Choice, Empty, Field, Icon, Modal, NumberInput, Qr, State, Switch, useAction, useConfirm, useToast } from '../components/ui';
 
 const when = (iso: string) => `${f.shortDate(iso)} à ${f.time(iso)}`;
-const METHODS = (Object.keys(b.METHOD) as PayMethod[]).map(value => ({ value, label: b.METHOD[value] }));
+// « En ligne » ne se déclare pas : HelloAsso le confirme lui-même.
+const METHODS = (Object.keys(b.METHOD) as PayMethod[]).filter(m => m !== 'online').map(value => ({ value, label: b.METHOD[value] }));
 
 export function BarPage({ tab }: { tab: string }) {
   const { me, user, isAdmin, isStaff } = useClub();
@@ -21,7 +22,7 @@ export function BarPage({ tab }: { tab: string }) {
     if (loading || error) return <State loading={loading} error={error} onRetry={reload} />;
     return <Empty title="La buvette n'est pas encore ouverte">{isAdmin && <>Exécute <code>club-manager/supabase/003_club_bar.sql</code> dans Supabase (SETUP.md).</>}</Empty>;
   }
-  const toCheck = d.validate ? d.team?.pending.length ?? 0 : 0;
+  const toCheck = (d.validate ? d.team?.pending.length ?? 0 : 0) + b.unseen(d);
   const tabs = [
     ['', 'Mon ardoise'],
     ...(d.manage ? [['suivi', 'Suivi'], ['bilan', 'Bilan'], ['tarifs', 'Tarifs et réglages']] : []),
@@ -74,16 +75,49 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
   const route = useRoute();
   const [guest, setGuest] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [card, setCard] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [all, setAll] = useState(false);
   const take = useTake(reload);
+  const toast = useToast();
   const [run, busy] = useAction();
   const s = d.slate, { lines, payments } = d;
+  const online = !!d.online?.on && s.open >= b.ONLINE_MIN;
   // Le rappel mène ici, fenêtre de paiement ouverte, même si la page était déjà affichée.
   useEffect(() => {
-    if (!route.query.has('payer')) return;
-    setPaying(true);
+    const card = route.query.has('carte');
+    if (!route.query.has('payer') && !card) return;
+    if (card) setCard(true); else setPaying(true);
     history.replaceState(null, '', location.hash.split('?')[0]);
   }, [route]);
+  // Retour de HelloAsso : on demande au serveur si c'est payé (il relit chez HelloAsso).
+  useEffect(() => {
+    const back = b.haReturn(location.search);
+    if (!back) return;
+    history.replaceState(null, '', `${location.pathname}${isDemo ? '?demo' : ''}${location.hash}`);
+    if (back.kind === 'back') { toast('Paiement par carte abandonné.'); return; }
+    const id = back.id;
+    if (!id) { toast('Le paiement par carte n\'a pas abouti.', 'error'); return; }
+    setChecking(true);
+    void (async () => {
+      try {
+        let r = await bar.confirmOnline(id);
+        // HelloAsso peut mettre quelques secondes à confirmer.
+        for (let i = 0; r.status !== 'paid' && back.kind === 'paid' && i < 3; i++) {
+          await new Promise(ok => setTimeout(ok, 2500));
+          r = await bar.confirmOnline(id);
+        }
+        await reload();
+        if (r.status === 'paid') toast(`Paiement de ${b.money(r.amount)} reçu : merci !`);
+        else if (back.kind === 'paid') toast('HelloAsso n\'a pas encore confirmé ton paiement : ton ardoise sera soldée dès qu\'il l\'aura fait.');
+        else toast('Le paiement par carte n\'a pas abouti.', 'error');
+      } catch (e) {
+        toast(messageOf(e), 'error');
+      } finally {
+        setChecking(false);
+      }
+    })();
+  }, [reload, toast]);
   const shown = all ? lines : lines.slice(0, 8);
   const now = Date.now();
   const items = d.items.filter(i => i.active);
@@ -96,8 +130,14 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
             <p className="barsum">{b.money(Math.abs(s.due))}</p>
             {s.pending > 0 && <p className="muted">dont {b.money(s.pending)} en attente de validation</p>}
             <Queued n={d.queued} />
+            {checking && <p className="muted">Vérification du paiement auprès de HelloAsso…</p>}
           </div>
-          {s.open > 0 && <button className="btn primary big" onClick={() => setPaying(true)}><Icon name="check" />J'ai payé</button>}
+          {s.open > 0 && (
+            <div className="row">
+              {online && <button className="btn primary big" disabled={checking} onClick={() => setCard(true)}><Icon name="card" />Payer par carte</button>}
+              <button className={`btn big ${online ? '' : 'primary'}`} onClick={() => setPaying(true)}><Icon name="check" />J'ai payé</button>
+            </div>
+          )}
         </section>
         <section className="card">
           <div className="sechead" style={{ flexWrap: 'wrap' }}>
@@ -139,7 +179,32 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
       </div>
       {paying && <PayModal title="J'ai payé" ok="Déclarer" open={s.open} info={d.settings.payInfo} note="Ton solde baissera quand la trésorerie aura validé." onClose={() => setPaying(false)}
         onPay={async (amount, method) => { await bar.declare(amount, method); await reload(); }} done="Paiement déclaré, en attente de validation." />}
+      {card && <CardModal amount={s.open} reload={reload} onClose={() => setCard(false)} />}
     </div>
+  );
+}
+
+/** Avant de partir sur HelloAsso : ce qui va se passer, sans surprise. */
+function CardModal({ amount, reload, onClose }: { amount: number; reload: () => Promise<void>; onClose: () => void }) {
+  const [run, busy] = useAction();
+  const go = () => run(async () => {
+    const url = await bar.payOnline();
+    if (url) { location.assign(url); return; }
+    await reload();
+    onClose();
+  }, isDemo ? 'Démo : paiement simulé, comme au retour de HelloAsso. Ton ardoise est soldée.' : undefined);
+  return (
+    <Modal title="Payer par carte" onClose={onClose}>
+      <div className="stack">
+        <p>Tu vas régler ton ardoise de <b>{b.money(amount)}</b> sur <b>HelloAsso</b>, la plateforme de paiement des associations. Ta carte n'est saisie que chez HelloAsso : le club ne la voit jamais.</p>
+        <p className="muted">HelloAsso est gratuit pour le club et se finance par une contribution volontaire qu'il te proposera : elle est <b>facultative</b>. Il reçoit ton adresse e-mail pour t'envoyer le reçu.</p>
+        <p className="muted">Ton ardoise est soldée dès que HelloAsso confirme le paiement, sans validation de la trésorerie.</p>
+        <div className="row end">
+          <button type="button" className="btn" onClick={onClose}>Annuler</button>
+          <button className="btn primary" disabled={busy} onClick={() => void go()}><Icon name="card" />Continuer vers HelloAsso</button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -187,10 +252,12 @@ function Follow({ d, team, reload }: { d: BarData; team: NonNullable<BarData['te
   const [onlyLate, setOnlyLate] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  const [allCards, setAllCards] = useState(false);
   const [run, busy] = useAction();
   const confirm = useConfirm();
   const toast = useToast();
   const now = Date.now(), meId = d.slate.member_id;
+  const cards = d.online?.recent ?? [], fresh = cards.filter(p => !p.seen);
   const list = team.slates, pending = [...team.pending].reverse();
   const late = list.filter(s => b.isLate(s, d.settings, now));
   const canAsk = late.filter(s => s.account && s.active && s.reminder?.seen_at !== null && s.member_id !== meId);
@@ -224,6 +291,19 @@ function Follow({ d, team, reload }: { d: BarData; team: NonNullable<BarData['te
               </>)} />
             ))}
           </div>
+        </section>
+      )}
+      {cards.length > 0 && (
+        <section className={`card ${fresh.length > 0 ? 'note' : ''}`}>
+          <div className="sechead" style={{ flexWrap: 'wrap' }}>
+            <h2>{fresh.length > 0 ? `${f.plural(fresh.length, 'paiement')} par carte reçu${fresh.length > 1 ? 's' : ''}` : 'Paiements par carte'}</h2>
+            {d.validate && fresh.length > 0 && <button className="btn sm" disabled={busy} onClick={() => run(async () => { await bar.onlineSeen(); await reload(); }, 'Marqués comme vus.')}><Icon name="check" size={15} />Tout marquer comme vu</button>}
+          </div>
+          <p className="muted">Payés sur HelloAsso et déjà déduits des ardoises. L'espace HelloAsso du club les détaille, avec les versements sur le compte.</p>
+          <div className="plist">
+            {(allCards ? cards : cards.slice(0, 6)).map(p => <PayRow key={p.id} p={p} who={p.name} action={!p.seen ? <span className="tag live">Nouveau</span> : p.seen_by ? <span className="muted">vu par {p.seen_by}</span> : undefined} />)}
+          </div>
+          {cards.length > 6 && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setAllCards(!allCards)}>{allCards ? 'Réduire' : `Afficher les ${cards.length} paiements des 60 derniers jours`}</button>}
         </section>
       )}
       <div className="row">
@@ -398,6 +478,7 @@ function Prices({ d, isStaff, reload }: { d: BarData; isStaff: boolean; reload: 
           <Field label="Comment payer" hint="Affiché aux adhérents et dans les rappels"><textarea rows={2} maxLength={200} value={set.payInfo} onChange={e => setSet({ ...set, payInfo: e.target.value })} /></Field>
           <div className="row end"><button className="btn primary" disabled={busy}>Enregistrer</button></div>
         </form>
+        <OnlineCard d={d} reload={reload} />
         <section className="card barqr">
           <div><h2>QR code pour le bar</h2><p className="muted">À imprimer : il ouvre la buvette sur le téléphone de l'adhérent.</p></div>
           <Qr text={url} size={132} />
@@ -406,6 +487,23 @@ function Prices({ d, isStaff, reload }: { d: BarData; isStaff: boolean; reload: 
       </div>
       {edit && <EditItem item={edit === 'new' ? null : edit} reload={reload} onClose={() => setEdit(null)} />}
     </div>
+  );
+}
+
+function OnlineCard({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
+  const [run, busy] = useAction();
+  return (
+    <section className="card stack">
+      <h2>Paiement par carte</h2>
+      {d.online === null ? (
+        <p className="muted">Pour le proposer, exécute <code>club-manager/supabase/008_club_bar_online.sql</code> dans Supabase et installe les fonctions serveur (SETUP.md).</p>
+      ) : <>
+        <p className="muted">Par HelloAsso, gratuit pour le club. L'adhérent règle son ardoise par carte ; le paiement est déduit dès que HelloAsso le confirme, sans validation, et la trésorerie le voit dans le suivi.</p>
+        <Switch label="Proposer le paiement par carte" checked={d.online.on} disabled={!d.validate || busy}
+          hint={d.validate ? (isDemo ? undefined : 'Seulement une fois le compte HelloAsso du club vérifié et les fonctions serveur installées.') : 'La trésorerie ou un administrateur l\'active.'}
+          onChange={on => void run(async () => { await bar.setOnline(on); await reload(); }, on ? 'Paiement par carte proposé.' : 'Paiement par carte retiré.')} />
+      </>}
+    </section>
   );
 }
 
