@@ -35,9 +35,19 @@
       }
       r.setAttribute('data-da', d);
     })();
+    /* Chrome (Android) peut proposer l'installation très tôt : on garde l'événement de côté
+       pour le bouton « Installer » du bandeau des adhérents (même principe que /installer). */
+    window.__ppcInstall = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__ppcInstall = e;
+      document.dispatchEvent(new Event('ppc-installable'));
+    });
   </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* « hidden » l'emporte toujours (sinon .join, en inline-block, laissait « Se connecter » visible aux adhérents) */
+    [hidden] { display: none !important; }
 
     html, body {
       min-height: 100dvh;
@@ -207,6 +217,49 @@
       color: var(--text);
     }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* Bandeau « Installe l'appli » : adhérents, sur téléphone, tant qu'ils ne l'ont pas masqué */
+    .install-banner {
+      width: 100%;
+      max-width: 580px;
+      margin: 0 0 16px;
+      display: grid;
+      grid-template-columns: 46px 1fr;
+      align-items: center;
+      gap: 12px 14px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid color-mix(in srgb, var(--ppc-or) 45%, var(--border));
+      background: var(--surface2);
+    }
+    .install-banner img { width: 46px; height: 46px; border-radius: 11px; display: block; }
+    .install-banner b { display: block; margin-bottom: 2px; color: var(--text); font-size: 0.88rem; font-weight: 800; }
+    .install-banner p { color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
+    .install-banner-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+    .install-banner button { font-family: inherit; line-height: 1.2; cursor: pointer; border-radius: 999px; }
+    .install-banner-go {
+      flex: 1;
+      border: 0;
+      padding: 11px 16px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .install-banner-go:hover { background: var(--accent-hover); }
+    .install-banner-off {
+      border: 0;
+      padding: 11px 8px;
+      background: none;
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+    .install-banner-off:hover { color: var(--text); }
+    .install-banner button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     /* Séparateur aux quatre enseignes, comme sur le flyer */
     .suits {
@@ -405,6 +458,18 @@
 
     <div class="suits only-nuit" aria-hidden="true">♣♦♥♠</div>
 
+    <div class="install-banner" data-install-banner hidden>
+      <img src="icons/icon-192.png" alt="" width="46" height="46" />
+      <div>
+        <b>Installe l'appli du club</b>
+        <p>Tournois, horloge et classements en un appui, depuis ton écran d'accueil. Gratuit, sans passer par un store.</p>
+      </div>
+      <div class="install-banner-actions">
+        <button type="button" class="install-banner-go" data-install-go>Installer</button>
+        <button type="button" class="install-banner-off" data-install-off>Ne plus afficher</button>
+      </div>
+    </div>
+
     <p class="notice" data-notice hidden></p>
 
     <div class="grid">
@@ -579,6 +644,49 @@
     subscribeAccess(apply);
     apply();
     refreshAccess();
+  </script>
+
+  <script type="module">
+    // Bandeau « Installe l'appli » : seulement pour les adhérents, sur téléphone, hors de l'appli
+    // installée, et plus jamais sur ce téléphone après « Ne plus afficher » (l'installation se fait
+    // appareil par appareil : sur un nouveau téléphone, le bandeau revient).
+    import { getAccess, subscribeAccess } from '../shared/ppc-acces.js';
+    const banner = document.querySelector('[data-install-banner]');
+    const OFF = 'ppc-installer-masque';
+    const ua = navigator.userAgent;
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = !isAndroid && (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    // Chrome sur Android propose lui-même l'installation tant que l'appli n'y est pas :
+    // on attend ce signal pour ne pas inviter quelqu'un qui l'a déjà installée.
+    const chromeAndroid = isAndroid && /Chrome\//.test(ua) && !/SamsungBrowser|EdgA|OPR|Firefox|; wv\)/.test(ua);
+
+    const isOff = () => { try { return localStorage.getItem(OFF) === '1'; } catch { return false; } };
+    function hideForGood() {
+      try { localStorage.setItem(OFF, '1'); } catch { /* stockage bloqué : masqué le temps de la page */ }
+      banner.hidden = true;
+    }
+    if (standalone) hideForGood();
+
+    function sync() {
+      const phone = isIOS || isAndroid;
+      const offered = chromeAndroid ? !!window.__ppcInstall : true;
+      banner.hidden = !(phone && offered && !standalone && !isOff() && getAccess() === 'member');
+    }
+
+    banner.querySelector('[data-install-go]').addEventListener('click', async () => {
+      const evt = window.__ppcInstall;
+      if (!evt) { location.href = '/installer'; return; }   // iPhone, Samsung, Firefox… : les étapes
+      evt.prompt();                                         // Chrome : la fenêtre d'installation, directement
+      const { outcome } = await evt.userChoice;
+      window.__ppcInstall = null;
+      if (outcome === 'accepted') hideForGood(); else sync();
+    });
+    banner.querySelector('[data-install-off]').addEventListener('click', hideForGood);
+    window.addEventListener('appinstalled', hideForGood);
+    document.addEventListener('ppc-installable', sync);
+    subscribeAccess(sync);
+    sync();
   </script>
   <script>
     // Service worker : rend l'appli installable sur téléphone (aucune mise en cache, voir /sw.js)

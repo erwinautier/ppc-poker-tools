@@ -314,6 +314,12 @@
     /* Contact */
     .contact { display: flex; flex-wrap: wrap; gap: 10px; }
 
+    /* L'appli du club (sur téléphone seulement, hors de l'appli installée) */
+    .app-pocket { display: grid; grid-template-columns: 52px 1fr; gap: 14px 16px; align-items: center; padding: 18px; }
+    .app-pocket img { width: 52px; height: 52px; border-radius: 12px; display: block; }
+    .app-pocket p { font-size: 0.84rem; line-height: 1.6; color: var(--muted); }
+    .app-pocket .btn { grid-column: 1 / -1; justify-content: center; }
+
     /* Pied de page */
     .footer {
       margin-top: 4px;
@@ -450,6 +456,17 @@
       <p class="kicker">Une question ?</p>
       <h2 id="contact-titre">Nous contacter</h2>
       <div class="contact" id="contact-links"></div>
+    </section>
+
+    <!-- Visible seulement sur téléphone, hors de l'appli installée (voir le script). -->
+    <section class="section" id="appli" aria-labelledby="appli-titre" hidden>
+      <p class="kicker">Sur votre téléphone</p>
+      <h2 id="appli-titre">Le club dans votre poche</h2>
+      <div class="card app-pocket">
+        <img src="/icons/icon-192.png" alt="" width="52" height="52" loading="lazy" />
+        <p>Ajoutez l’appli du club à votre écran d’accueil : l’Initiation, les prochaines dates et, une fois adhérent, vos inscriptions et le championnat. Gratuit, sans passer par un store.</p>
+        <a class="btn btn-ghost" href="/installer">📲 Installer l’appli</a>
+      </div>
     </section>
 
     <footer class="footer">
@@ -653,6 +670,14 @@
         wrap.append(a);
       });
       document.getElementById('contact').hidden = false;
+    }
+
+    /* ── L'appli du club : sur téléphone, hors de l'appli installée (aide : /installer) ── */
+    {
+      const ua = navigator.userAgent;
+      const phone = /Android|iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      document.getElementById('appli').hidden = !phone || standalone;
     }
   </script>
 </body>
