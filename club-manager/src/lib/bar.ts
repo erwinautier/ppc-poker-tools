@@ -239,6 +239,8 @@ export function haReturn(search: string): { id: string | null; kind: 'paid' | 'b
   if (id && code && code.toLowerCase() !== 'succeeded') return { id, kind: 'error', ...link };
   return id ? { id, kind: 'paid', ...link } : null;
 }
+/** Retour « échec » de HelloAsso : pas sûr, la banque peut encore valider (appli bancaire lente). */
+export const NOT_CONFIRMED = 'HelloAsso n\'a pas confirmé le paiement. Si ta banque l\'a validé malgré tout (validation tardive dans ton appli bancaire), l\'ardoise sera soldée toute seule : vérifie dans quelques minutes avant de repayer.';
 /** Les paiements en ligne que la trésorerie n'a pas encore vus. */
 export const unseen = (d: BarData | null | undefined) => d?.validate ? d.online?.recent?.filter(p => !p.seen).length ?? 0 : 0;
 /** Ce que l'équipe a à traiter : paiements à valider, cartes à voir, remboursements, ardoises à effacer. */
