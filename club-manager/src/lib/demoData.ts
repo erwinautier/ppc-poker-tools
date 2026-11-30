@@ -3,6 +3,7 @@ import { generateLevels, PRESETS, DEFAULT_CHIPS } from './structure';
 import { DEFAULT_BAR } from './bar';
 import type { BarDb } from './demoBar';
 import type { JoinPageRow } from './joinPage';
+import type { LegalPageRow } from './legalPage';
 import { DEFAULT_SCORING, parisDay, seasonEnd, withSettings, type Account, type Championship, type Entry, type HuMatch, type JoinRequest, type Knockout, type Member, type Payment, type Structure, type Tournament } from './types';
 
 export interface DemoDb {
@@ -16,6 +17,7 @@ export interface DemoDb {
   club_knockouts: Knockout[];
   club_hu_matches: HuMatch[];
   club_join_page: JoinPageRow[];
+  club_legal_page: LegalPageRow[];
   refused: string[];
   bar: BarDb;
   accounts: Pick<Account, 'user_id' | 'username' | 'email' | 'confirmed' | 'created_at'>[];
@@ -163,6 +165,7 @@ export function seedDemo(now: number): DemoDb {
     club_knockouts: knockouts,
     club_hu_matches: [],
     club_join_page: [],
+    club_legal_page: [],
     refused: ['demo-user-94'],
     bar: seedBar(members, now),
     accounts: [

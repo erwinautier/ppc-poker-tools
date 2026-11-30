@@ -378,6 +378,9 @@
     .signature { width: 96px; height: auto; display: block; opacity: 0.9; }
     /* Lien « Installer l'appli » : inutile une fois l'appli installée */
     .install-link { color: var(--ppc-or); font-weight: 700; text-decoration: none; }
+    /* Mentions légales : discrètes, mais accessibles à tous */
+    .legal-link { color: var(--muted); font-size: 0.7rem; text-decoration: underline; text-underline-offset: 2px; opacity: 0.8; }
+    .legal-link:hover { opacity: 1; }
     .install-link:hover { text-decoration: underline; }
     @media (display-mode: standalone) { .install-link { display: none; } }
 
@@ -583,6 +586,7 @@
       <img src="logo-ppc-nuit-lunettes.png" alt="" class="signature only-nuit" loading="lazy" />
       <p>Les ranges créées dans l'éditeur sont disponibles directement dans le trainer et le calculateur.</p>
       <p><a class="install-link" href="/installer">📲 Installer l'appli sur ton téléphone</a></p>
+      <p><a class="legal-link" href="/mentions-legales">Mentions légales</a></p>
     </div>
 
   </div>

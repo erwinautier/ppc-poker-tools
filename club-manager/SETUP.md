@@ -248,6 +248,19 @@ relance 012 ensuite.
   non-premium. L'accès à l'application dépend toujours du compte validé : à la date de fin,
   l'adhérent garde l'application, mais repasse au tarif non premium jusqu'au renouvellement.
 
+## 2 duodecies. Modifier les mentions légales
+
+La page publique `/mentions-legales` (lien discret en bas de l'accueil et de « Rejoindre le
+club ») affiche les informations de l'association. Pour que les gestionnaires et les
+administrateurs puissent les modifier, exécute `supabase/013_club_legal_page.sql` (après
+001 ; le bilan affiche `table_mentions_legales = 1` et `fonction_enregistrement = 1`). Si tu
+relances `001_club.sql`, relance ce script juste après.
+
+Ensuite : **Adhérents > Gestion du club > Modifier les mentions légales** (ou le bouton
+« Modifier » en haut de la page, visible des gestionnaires connectés). Tant que rien n'est
+enregistré, la page affiche ses valeurs d'origine (`hub/mentions-legales/defaults.json`, à
+garder identiques au texte de la page).
+
 ## 3. Autoriser le lien « mot de passe oublié »
 
 Dans **Authentication > URL Configuration > Redirect URLs**, ajoute l'adresse
@@ -316,3 +329,4 @@ Le compte buvette (010) : `tests/accountsql.test.ts` pour la base, `tests/accoun
 pour la démo, avec un même scénario joué des deux côtés (mêmes refus, mêmes soldes, même journal).
 Les tarifs et le QR code (011) : `tests/tarifsql.test.ts`, le même scénario, et `tests/online.test.ts`.
 Le statut premium (012) : `tests/premiumsql.test.ts`, et le même scénario.
+Les mentions légales (013) : `tests/legalsql.test.ts`.

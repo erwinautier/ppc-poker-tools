@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B2238" />
+  <title>Mentions légales · Penthièvre Poker Club</title>
+  <meta name="description" content="Mentions légales et protection des données du site du Penthièvre Poker Club." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/logo-ppc-nuit.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- « ../../shared/ » : /shared/ en ligne (copié par build.mjs), et shared/ depuis hub/mentions-legales/ dans le dépôt. -->
+  <link rel="stylesheet" href="../../shared/ppc-da.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100dvh;
+      background: radial-gradient(120% 60% at 50% 0%, #12304D 0%, var(--bg) 70%) var(--bg);
+      color: var(--text);
+      font-family: var(--font-text);
+      -webkit-font-smoothing: antialiased;
+    }
+    .page {
+      min-height: calc(100dvh - 2 * var(--stripe-h));
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 32px 16px calc(36px + env(safe-area-inset-bottom));
+    }
+    .head { text-align: center; margin-bottom: 26px; }
+    .head a { display: inline-block; }
+    .logo { width: 84px; height: 84px; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)); margin-bottom: 12px; }
+    .club {
+      font-size: 0.74rem; font-weight: 700;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--signature);
+    }
+    h1 {
+      font-family: var(--font-title);
+      font-weight: var(--title-weight);
+      text-transform: var(--title-case);
+      font-size: 1.55rem; line-height: 1.15;
+      margin: 8px 0 6px;
+    }
+    .updated { color: var(--muted); font-size: 0.8rem; }
+
+    section {
+      background: linear-gradient(180deg, var(--surface2), var(--surface));
+      border: 1px solid color-mix(in srgb, var(--ppc-or) 30%, var(--border));
+      border-radius: 16px;
+      padding: 20px 20px 18px;
+    }
+    section + section { margin-top: 14px; }
+    h2 {
+      font-size: 0.78rem; font-weight: 800;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--ppc-or);
+      margin-bottom: 12px;
+    }
+    h3 { font-size: 0.9rem; font-weight: 700; color: var(--ppc-ivoire); margin: 14px 0 6px; }
+    p, li { font-size: 0.9rem; line-height: 1.6; }
+    p + p { margin-top: 8px; }
+    ul { padding-left: 1.1em; display: grid; gap: 5px; margin-top: 6px; }
+    b, strong { color: var(--ppc-ivoire); font-weight: 700; }
+    a { color: var(--ppc-or); text-underline-offset: 2px; overflow-wrap: anywhere; }
+    .muted { color: var(--muted); }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 0.9rem; line-height: 1.5; }
+    dt { color: var(--muted); }
+    dd { overflow-wrap: anywhere; }
+    @media (max-width: 480px) {
+      dl { grid-template-columns: 1fr; gap: 2px; }
+      dd + dt { margin-top: 8px; }
+    }
+
+    .admin-edit {
+      position: absolute; top: calc(var(--stripe-h) + 12px); right: 14px;
+      font-size: 0.75rem; font-weight: 700; text-decoration: none;
+      padding: 6px 12px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--muted); background: var(--surface);
+    }
+    .admin-edit:hover { border-color: var(--ppc-or); color: var(--ppc-or); }
+    .back { display: block; text-align: center; margin-top: 26px; font-size: 0.85rem; font-weight: 700; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="ppc-stripe" aria-hidden="true"></div>
+  <a class="admin-edit" id="admin-edit" href="/club/#/mentions" hidden>Modifier</a>
+  <main class="page">
+
+    <header class="head">
+      <a href="/" aria-label="Retour à l'accueil"><img src="/logo-ppc-nuit-embleme.webp" alt="" class="logo" width="84" height="84" /></a>
+      <p class="club">Penthièvre Poker Club</p>
+      <h1>Mentions légales</h1>
+      <p class="updated">Dernière mise à jour : 30 novembre 2026</p>
+    </header>
+
+    <section aria-labelledby="editeur">
+      <h2 id="editeur">Éditeur du site</h2>
+      <!-- Valeurs d'origine (defaults.json) ; celles enregistrées dans Le Club les remplacent au chargement. -->
+      <dl>
+        <dt>Association</dt><dd><b>Penthièvre Poker Club</b>, association régie par la loi du 1<sup>er</sup> juillet 1901</dd>
+        <dt>Siège social</dt><dd data-f="siege">Pordic (22590), Côtes-d'Armor</dd>
+        <dt>Numéro RNA</dt><dd data-f="rna">W224004091</dd>
+        <dt hidden>SIREN</dt><dd data-f="siren" hidden></dd>
+        <dt>Courriel</dt><dd><a class="js-email" href="mailto:contact@penthievre-poker-club.fr">contact@penthievre-poker-club.fr</a></dd>
+        <dt>Téléphone</dt><dd data-f="telephone">07 88 29 08 82</dd>
+        <dt>Directeur de la publication</dt><dd data-f="directeur">Pierrick Villain, président de l'association</dd>
+        <dt>Responsable du site</dt><dd data-f="responsable">Erwin Autier, secrétaire de l'association</dd>
+      </dl>
+    </section>
+
+    <section aria-labelledby="hebergement">
+      <h2 id="hebergement">Hébergement</h2>
+      <h3>Le site</h3>
+      <p>Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis — <a href="https://vercel.com" rel="noopener">vercel.com</a></p>
+      <h3>Les comptes et les données de l'application</h3>
+      <p>Supabase, Inc., 65 Chulia Street #38-02/03, OCBC Centre, Singapour 049513 — <a href="https://supabase.com" rel="noopener">supabase.com</a>. Les données sont stockées dans un centre de données situé à Paris (France).</p>
+      <h3>Le nom de domaine et la messagerie</h3>
+      <p>OVH SAS, 2 rue Kellermann, 59100 Roubaix, France — <a href="https://www.ovhcloud.com" rel="noopener">ovhcloud.com</a></p>
+    </section>
+
+    <section aria-labelledby="donnees">
+      <h2 id="donnees">Données personnelles</h2>
+      <p>Le <b>Penthièvre Poker Club</b> est responsable du traitement des données collectées par ce site et son application. Il les utilise uniquement pour la vie du club : <b>aucune publicité, aucune revente, aucune mesure d'audience</b>.</p>
+
+      <h3>Ce que nous enregistrons</h3>
+      <ul>
+        <li><b>Votre compte</b> : adresse e-mail, nom ou pseudonyme ; le mot de passe est conservé sous forme chiffrée et n'est jamais lisible par le club.</li>
+        <li><b>Votre fiche d'adhérent</b> : nom, rôle au club, statut premium et sa date de fin.</li>
+        <li><b>Les tournois</b> : inscriptions, résultats, éliminations et classements des championnats.</li>
+        <li><b>La buvette</b> : consommations, paiements et remboursements, pour tenir les comptes du club.</li>
+        <li><b>Les outils</b> : mains du Carnet et progression de l'Académie, si vous choisissez de les sauvegarder dans votre compte.</li>
+        <li><b>Les demandes d'adhésion</b> faites depuis la page « Rejoindre le club ».</li>
+      </ul>
+
+      <h3>Pourquoi, et sur quelle base</h3>
+      <p>Gérer les adhésions et l'accès aux outils, organiser les tournois et les championnats, tenir la buvette et sa comptabilité. Ces traitements reposent sur votre adhésion à l'association et sur l'intérêt légitime du club à organiser ses activités.</p>
+
+      <h3>Qui y a accès</h3>
+      <p>Les membres du bureau et de l'équipe du club, chacun selon son rôle (par exemple, seule la trésorerie et les administrateurs voient les paiements). Le club fait appel à des prestataires techniques qui traitent les données pour son compte :</p>
+      <ul>
+        <li><b>Supabase</b> : base de données et comptes (données stockées à Paris) ;</li>
+        <li><b>Vercel</b> : mise en ligne du site ;</li>
+        <li><b>Brevo</b> : envoi des e-mails (confirmation de compte, mot de passe oublié) — <a href="https://www.brevo.com/fr/legal/privacypolicy/" rel="noopener">politique de confidentialité</a> ;</li>
+        <li><b>HelloAsso</b> : paiement par carte à la buvette. Votre carte n'est saisie que chez HelloAsso : le club ne la voit jamais — <a href="https://www.helloasso.com" rel="noopener">helloasso.com</a> ;</li>
+        <li><b>OVH</b> : nom de domaine et messagerie du club.</li>
+      </ul>
+      <p class="muted">Vercel et Supabase sont des sociétés établies hors de l'Union européenne : les transferts éventuels de données sont encadrés par les clauses contractuelles types de la Commission européenne.</p>
+
+      <h3>Combien de temps</h3>
+      <ul id="conservation">
+        <li>Compte et fiche d'adhérent : tant que vous êtes adhérent, puis 3 ans après votre départ du club.</li>
+        <li>Résultats de tournois et classements : conservés pour l'historique du club.</li>
+        <li>Buvette (consommations, paiements, remboursements) : 10 ans, comme les pièces comptables.</li>
+        <li>Demande d'adhésion restée sans suite : 1 an.</li>
+        <li>Mains du Carnet et progression de l'Académie sauvegardées : jusqu'à ce que vous les supprimiez, et au plus tard avec votre compte.</li>
+      </ul>
+
+      <h3>Vos droits</h3>
+      <p>Vous pouvez accéder à vos données, les faire rectifier ou effacer, en demander la limitation, vous opposer à leur traitement ou les récupérer, en écrivant à <a class="js-email" href="mailto:contact@penthievre-poker-club.fr">contact@penthievre-poker-club.fr</a>. Vous pouvez aussi adresser une réclamation à la <a href="https://www.cnil.fr/fr/plaintes" rel="noopener">CNIL</a>.</p>
+    </section>
+
+    <section aria-labelledby="stockage">
+      <h2 id="stockage">Cookies et stockage sur votre appareil</h2>
+      <p>Le site ne dépose <b>aucun cookie publicitaire ni de mesure d'audience</b>. Il garde seulement sur votre appareil ce qui est nécessaire à son fonctionnement : votre connexion, vos préférences d'affichage, votre progression dans l'Académie, vos mains du Carnet et, pour la tablette du comptoir, les consommations en attente de réseau. Ces éléments ne demandent pas de consentement.</p>
+      <p>Les polices de caractères sont chargées depuis Google Fonts : votre navigateur contacte alors les serveurs de Google, qui reçoivent votre adresse IP.</p>
+    </section>
+
+    <section aria-labelledby="propriete">
+      <h2 id="propriete">Propriété intellectuelle</h2>
+      <p>Le nom, le logo et les contenus du site (textes, leçons, quiz, outils) appartiennent au Penthièvre Poker Club. Toute reproduction sans son accord est interdite. Les marques et documents cités appartiennent à leurs titulaires.</p>
+    </section>
+
+    <a class="back" href="/">← Retour à l'accueil</a>
+  </main>
+  <div class="ppc-stripe" aria-hidden="true"></div>
+
+  <script>
+    // Projet Supabase du club (la clé « anon » est publique, comme sur /rejoindre).
+    const SUPABASE_URL = 'https://kbkxzvsgusakjgmnbbmx.supabase.co';
+    const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtia3h6dnNndXNha2pnbW5iYm14Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODExNzI2ODgsImV4cCI6MjA5Njc0ODY4OH0.Wwp7pgRNQVi1bQ94Fogk_GwYbfNratRpus4pUjzkzAo';
+    const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+
+    /* Les informations enregistrées par l'équipe dans Le Club (table club_legal_page, script 013) ;
+       sinon, celles écrites dans cette page. */
+    function fill(d) {
+      for (const el of document.querySelectorAll('[data-f]')) {
+        const v = typeof d[el.dataset.f] === 'string' ? d[el.dataset.f] : '';
+        el.textContent = v;
+        el.hidden = !v;
+        el.previousElementSibling.hidden = !v;
+      }
+      if (typeof d.email === 'string' && d.email) {
+        for (const a of document.querySelectorAll('.js-email')) { a.href = `mailto:${d.email}`; a.textContent = d.email; }
+      }
+      if (Array.isArray(d.conservation) && d.conservation.length) {
+        document.getElementById('conservation').replaceChildren(...d.conservation.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+      }
+    }
+    (async () => {
+      if (LOCAL) return;
+      try {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/club_legal_page?select=data&id=eq.1`, { headers: { apikey: ANON, Authorization: `Bearer ${ANON}` } });
+        if (!r.ok) return;                       // script 013 pas encore exécuté
+        const [row] = await r.json();
+        if (row && row.data && typeof row.data === 'object') fill(row.data);
+      } catch { /* hors ligne : les informations de la page */ }
+    })();
+
+    /* « Modifier », pour les gestionnaires et les administrateurs connectés sur cet appareil.
+       Simple confort d'affichage : seule la base décide qui enregistre. */
+    (async () => {
+      try {
+        const s = JSON.parse(localStorage.getItem('ppc-auth') || 'null');
+        if (!s?.access_token || (s.expires_at && s.expires_at * 1000 < Date.now())) return;
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/club_is_staff`, {
+          method: 'POST', body: '{}',
+          headers: { apikey: ANON, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
+        });
+        if (r.ok && await r.json() === true) document.getElementById('admin-edit').hidden = false;
+      } catch { /* hors ligne ou stockage indisponible */ }
+    })();
+  </script>
+</body>
+</html>

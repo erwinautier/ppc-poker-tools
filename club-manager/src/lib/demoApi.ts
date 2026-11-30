@@ -7,6 +7,7 @@ import type { BarApi } from './bar';
 import { createDemoBar } from './demoBar';
 import { DEMO_USERS, seedDemo, type DemoDb } from './demoData';
 import { cleanFaq, type FaqItem } from './joinPage';
+import { cleanLegal, type LegalData } from './legalPage';
 import { isLastAdmin, parisDay, seasonEnd, type Entry, type HuMatch, type Knockout, type Member, type Tournament } from './types';
 
 const KEY = 'ppc-club-demo-v5';
@@ -38,6 +39,7 @@ export function createDemoApi(): DemoApi {
     memory ??= seedDemo(Date.now());
     memory.club_hu_matches ??= [];
     memory.club_join_page ??= [];
+    memory.club_legal_page ??= [];
     save();
     return memory;
   }
@@ -98,7 +100,7 @@ export function createDemoApi(): DemoApi {
         return seesT(db.club_tournaments.find(t => t.id === (row as Entry).tournament_id));
       case 'club_championships': return (row as { visibility: string }).visibility === 'public' || !!me();
       case 'club_payments': return false;
-      case 'club_join_page': return true;
+      case 'club_join_page': case 'club_legal_page': return true;
       case 'club_join_requests': return (row as { user_id: string }).user_id === user()?.id;
       // Le comptoir a besoin des noms, et de rien d'autre.
       default: return !!me() || (role() === 'kiosk' && table === 'club_members');
@@ -417,6 +419,12 @@ export function createDemoApi(): DemoApi {
           const faq = cleanFaq(a.p_faq as FaqItem[]);
           db.club_join_page = [{ id: 1, faq, updated_at: new Date().toISOString(), updated_by: user()?.id ?? null }];
           return done(faq);
+        }
+        case 'club_save_legal': {
+          if (!me() || me()!.role === 'member') throw new Error('Réservé aux gestionnaires et aux administrateurs du club.');
+          const data = cleanLegal(a.p_data as LegalData);
+          db.club_legal_page = [{ id: 1, data, updated_at: new Date().toISOString(), updated_by: user()?.id ?? null }];
+          return done(data);
         }
         default: throw new Error(`Fonction inconnue : ${fn}`);
       }

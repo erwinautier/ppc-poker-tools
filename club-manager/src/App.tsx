@@ -25,6 +25,7 @@ import { Members } from './pages/Members';
 import { PlayerPage } from './pages/Player';
 import { Account, NewPassword } from './pages/Account';
 import { JoinPageEdit } from './pages/JoinPage';
+import { LegalPageEdit } from './pages/LegalPageEdit';
 
 export default function App() {
   return (
@@ -93,6 +94,8 @@ function Shell() {
       case 'adherents': return staffOnly(<Members />);
       // Ouverte depuis Adhérents (« Gestion du club ») ou le lien « Modifier la page » de /rejoindre.
       case 'rejoindre': return adminOnly(<JoinPageEdit />);
+      // Ouverte depuis Adhérents ou le lien « Modifier » de /mentions-legales.
+      case 'mentions': return staffOnly(<LegalPageEdit />);
       case 'buvette': return <BarPage tab={b} />;
       case 'j': return <PlayerPage key={b} id={b} />;
       case 'compte': return <Account />;
