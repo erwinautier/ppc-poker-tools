@@ -3,7 +3,7 @@ import { getDA, logoFile, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
 import { mountLock, rememberAccess, takeReturn, type Access } from '../../shared/ppc-acces.js';
 import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
-import { haReturn, todo } from './lib/bar';
+import { NOT_CONFIRMED, haReturn, todo } from './lib/bar';
 import { BarReminder } from './components/BarReminder';
 import { BarPage } from './pages/Bar';
 import { BarCounter } from './pages/BarCounter';
@@ -104,7 +104,7 @@ function Shell() {
 const HA_BACK = {
   paid: ['Paiement transmis à HelloAsso', 'HelloAsso le confirme au club, et ton solde se met à jour tout seul dans l\'appli, en général en quelques secondes.'],
   back: ['Paiement abandonné', 'Rien n\'a été payé.'],
-  error: ['Le paiement n\'a pas abouti', 'Rien n\'a été payé. Tu peux réessayer depuis l\'appli, ou payer autrement.'],
+  error: ['Paiement non confirmé', NOT_CONFIRMED],
 } as const;
 
 /** Retour de HelloAsso là où l'on n'est pas connecté : on dit quoi faire, sans cadenas. */

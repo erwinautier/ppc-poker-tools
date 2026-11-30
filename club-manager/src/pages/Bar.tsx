@@ -113,15 +113,17 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
     history.replaceState(null, '', location.hash.split('?')[0]);
   }, [route]);
   // Retour de HelloAsso : on demande au serveur si c'est payé (il relit chez HelloAsso).
+  // « Échec » n'est jamais sûr : une banque qui valide tard (appli bancaire) fait échouer la page
+  // HelloAsso alors que le paiement passe ensuite ; l'avis de HelloAsso solde alors l'ardoise.
   useEffect(() => {
     const back = b.haReturn(location.search);
     if (!back) return;
     history.replaceState(null, '', `${location.pathname}${isDemo ? '?demo' : ''}${location.hash}`);
     if (back.kind === 'back') { toast('Paiement par carte abandonné.'); return; }
     // Payé avec le QR code d'un adhérent sans compte : c'est son ardoise, pas la tienne.
-    if (back.link) { toast(back.kind === 'paid' ? 'Paiement par QR code transmis : l\'ardoise est soldée dès que HelloAsso le confirme.' : 'Le paiement par carte n\'a pas abouti.', back.kind === 'paid' ? 'ok' : 'error'); return; }
+    if (back.link) { toast(back.kind === 'paid' ? 'Paiement par QR code transmis : l\'ardoise est soldée dès que HelloAsso le confirme.' : b.NOT_CONFIRMED, back.kind === 'paid' ? 'ok' : 'error'); return; }
     const id = back.id;
-    if (!id) { toast('Le paiement par carte n\'a pas abouti.', 'error'); return; }
+    if (!id) { toast(b.NOT_CONFIRMED, 'error'); return; }
     setChecking(true);
     void (async () => {
       try {
@@ -134,7 +136,7 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
         await reload();
         if (r.status === 'paid') toast(`Paiement de ${b.money(r.amount)} reçu : merci !`);
         else if (back.kind === 'paid') toast('HelloAsso n\'a pas encore confirmé ton paiement : ton ardoise sera soldée dès qu\'il l\'aura fait.');
-        else toast('Le paiement par carte n\'a pas abouti.', 'error');
+        else toast(b.NOT_CONFIRMED, 'error');
       } catch (e) {
         toast(messageOf(e), 'error');
       } finally {
