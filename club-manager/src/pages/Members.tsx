@@ -137,6 +137,7 @@ export function Members() {
 function Waiting({ accounts, reload, onValidate }: { accounts: Account[]; reload: () => Promise<void>; onValidate: (a: Account) => void }) {
   const [showRefused, setShowRefused] = useState(false);
   const [run, busy] = useAction();
+  const confirm = useConfirm();
   const waiting = waitingAccounts(accounts);
   const ready = waiting.filter(a => a.confirmed).length;
   const refused = accounts.filter(a => a.refused && !a.member_id);
@@ -150,7 +151,7 @@ function Waiting({ accounts, reload, onValidate }: { accounts: Account[]; reload
         {refused.length > 0 && <button className={`toggle ${old ? 'on' : ''}`} aria-pressed={old} onClick={() => setShowRefused(!showRefused)}>Refusés ({refused.length})</button>}
       </div>
       {(old || waiting.length > 0) && <p className="muted">
-        {old ? 'Ces comptes n\'ouvrent ni Le Club, ni le Range Editor, ni le Trainer.'
+        {old ? 'Ces comptes n\'ouvrent ni Le Club, ni le Range Editor, ni le Trainer. Supprimé, un compte libère son adresse pour une nouvelle inscription.'
           : ready > 0 ? 'Une fois validé, un compte devient adhérent et ouvre tous les outils. Vérifie que tu connais la personne.'
           : 'Un compte peut être validé une fois son adresse confirmée par la personne.'}
       </p>}
@@ -161,7 +162,14 @@ function Waiting({ accounts, reload, onValidate }: { accounts: Account[]; reload
             <span className="acts">
               {!a.confirmed && <span className="tag">Adresse non confirmée</span>}
               {old
-                ? <button className="btn sm" disabled={busy} onClick={() => refuse(a, false)}>Reprendre</button>
+                ? <>
+                  <button className="btn ghost sm danger" disabled={busy} aria-label={`Supprimer le compte de ${accountName(a)}`} onClick={async () => {
+                    if (await confirm({ title: `Supprimer le compte de ${accountName(a)} ?`, text: `${a.email ? `${a.email} pourra` : 'Son adresse pourra'} servir à une nouvelle inscription. Le compte et tout ce qu'il contient sont effacés : c'est définitif.`, ok: 'Supprimer le compte', danger: true })) {
+                      void run(async () => { await api.rpc('club_delete_account', { p_user: a.user_id }); await reload(); }, `Compte de ${accountName(a)} supprimé.`);
+                    }
+                  }}>Supprimer</button>
+                  <button className="btn sm" disabled={busy} onClick={() => refuse(a, false)}>Reprendre</button>
+                </>
                 : <>
                   <button className="btn ghost sm" disabled={busy} onClick={() => refuse(a, true)} aria-label={`Refuser ${accountName(a)}`}>Refuser</button>
                   <button className="btn primary sm" disabled={busy || !a.confirmed} title={a.confirmed ? undefined : 'La personne doit d\'abord confirmer son adresse'} onClick={() => onValidate(a)} aria-label={`Valider ${accountName(a)}`}>Valider</button>
