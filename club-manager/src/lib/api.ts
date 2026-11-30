@@ -14,7 +14,7 @@ export interface Query {
 export type TableName =
   | 'club_members' | 'club_join_requests' | 'club_structures' | 'club_championships'
   | 'club_tournaments' | 'club_entries' | 'club_payments' | 'club_knockouts' | 'club_hu_matches'
-  | 'club_join_page';
+  | 'club_join_page' | 'club_legal_page';
 
 export type Rpc =
   | 'club_request_join' | 'club_approve_request' | 'club_register' | 'club_unregister'
@@ -28,7 +28,7 @@ export type Rpc =
   | 'club_bar_account' | 'club_bar_set_account' | 'club_bar_set_writeoff' | 'club_bar_set_credit' | 'club_bar_refund_ask' | 'club_bar_refund_cancel'
   | 'club_bar_refund' | 'club_bar_writeoff' | 'club_bar_ledger'
   | 'club_bar_set_tarifs' | 'club_bar_paylink_create' | 'club_bar_paylink_revoke' | 'club_bar_paylink_info'
-  | 'club_save_join_faq';
+  | 'club_save_join_faq' | 'club_save_legal';
 
 export interface Api {
   kind: 'cloud' | 'demo';
