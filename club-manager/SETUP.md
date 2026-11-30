@@ -261,6 +261,69 @@ Ensuite : **Adhérents > Gestion du club > Modifier les mentions légales** (ou 
 enregistré, la page affiche ses valeurs d'origine (`hub/mentions-legales/defaults.json`, à
 garder identiques au texte de la page).
 
+## 2 terdecies. Les e-mails d'adhésion
+
+Deux e-mails automatiques, envoyés par Brevo au nom de `contact@penthievre-poker-club.fr` :
+
+- **au club**, quand quelqu'un a créé son compte (et confirmé son adresse, si Supabase
+  le demande) : pseudo,
+  adresse, date, et un lien vers **Adhérents** pour le valider. Répondre à l'e-mail
+  écrit directement à la personne ;
+- **à l'adhérent**, quand un gestionnaire ou un administrateur valide son compte.
+
+Rien ne part pour les comptes déjà validés, ni pour ce qui est fait dans l'éditeur SQL.
+
+1. **La clé Brevo.** Dans Brevo, **SMTP & API > Clés API**, crée une clé (par exemple
+   « Le Club »). C'est une autre clé que celle des e-mails de mot de passe. Vérifie aussi,
+   dans **Expéditeurs, domaines et IP dédiées**, que `contact@penthievre-poker-club.fr`
+   figure parmi les expéditeurs.
+2. **La base.** Dans l'éditeur SQL, exécute `supabase/014_club_mails.sql`. Le bilan doit
+   afficher `prevenir = contact@penthievre-poker-club.fr`, `envoi_immediat = true` et
+   `relance_auto = true`. Si l'un des deux vaut `false`, active l'extension `pg_net` (ou
+   `pg_cron`) dans **Database > Extensions**, puis relance le script.
+3. **La fonction serveur**, depuis le dossier `club-manager` :
+
+   ```bash
+   npx supabase@2.58.5 login
+   ```
+
+   ```bash
+   npx supabase@2.58.5 functions deploy club-mail --project-ref kbkxzvsgusakjgmnbbmx --use-api --no-verify-jwt
+   ```
+
+   ```bash
+   npx supabase@2.58.5 secrets set --project-ref kbkxzvsgusakjgmnbbmx BREVO_API_KEY=xkeysib-…
+   ```
+
+   La fonction ne fait que vider la file d'attente : l'appeler de l'extérieur n'envoie
+   rien d'autre que les e-mails déjà prévus. Facultatif : `MAIL_FROM` (une autre adresse
+   d'expédition vérifiée dans Brevo) et `SITE_URL` (l'adresse du site dans les liens).
+
+Essai : crée un compte avec une autre de tes adresses, confirme-la, puis valide-le dans
+**Adhérents**. Un e-mail arrive à chaque étape, en quelques secondes.
+
+Si un e-mail ne part pas (clé absente, Brevo injoignable), il reste en attente et repart
+toutes les 10 minutes, pendant 7 jours. Pour voir ce qui attend, dans l'éditeur SQL :
+`select kind, to_email, attempts, last_error from club_mail_outbox where sent_at is null;`.
+Pour couper les envois : `update club_mail_settings set enabled = false;`. Pour prévenir
+une autre adresse : `update club_mail_settings set admin_to = '…';`.
+
+Si tu relances un jour `001_club.sql` ou `002_club_accounts.sql`, relance celui-ci ensuite.
+
+## 2 quaterdecies. Supprimer un compte refusé
+
+Refuser un compte le bloque mais le garde : la même adresse ne peut plus servir à une
+nouvelle inscription. Pour la libérer, exécute `supabase/015_club_delete_account.sql`
+(une fois). Dans **Adhérents**, **Refusés**, un gestionnaire ou un administrateur peut
+alors **Supprimer** le compte : il est effacé pour de bon (profil, demande, sauvegardes),
+et la personne peut se réinscrire. Seul un compte refusé, jamais relié à une fiche
+d'adhérent, peut être supprimé. Pour rendre sa chance à quelqu'un sans rien effacer,
+**Reprendre** suffit : le compte repasse « à valider ».
+
+La page **Rejoindre le club** mène directement à la création de compte
+(`/club/#/compte?creer`). Si l'adresse a déjà un compte, l'écran propose de s'y connecter
+ou de choisir « Mot de passe oublié ».
+
 ## 3. Autoriser le lien « mot de passe oublié »
 
 Dans **Authentication > URL Configuration > Redirect URLs**, ajoute l'adresse

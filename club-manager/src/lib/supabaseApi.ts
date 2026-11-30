@@ -77,8 +77,10 @@ export function createSupabaseApi(): Api {
       check(error);
     },
     async signUp(email, password, username) {
-      const { error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
       check(error);
+      // Sans confirmation d'adresse (réglage Supabase), le compte est ouvert et connecté tout de suite.
+      return { confirm: !data.session };
     },
     async signOut() {
       // Cet appareil seulement : l'écran géant, connecté au même compte, doit rester ouvert.

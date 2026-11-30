@@ -160,7 +160,7 @@ export function createDemoApi(): DemoApi {
     async user() { return user(); },
     onAuth(cb) { authWatchers.add(cb); return () => { authWatchers.delete(cb); }; },
     async signIn() { api.setRole('member'); },
-    async signUp() { throw new Error('La création de compte n\'existe pas en mode démo.'); },
+    async signUp(): Promise<{ confirm: boolean }> { throw new Error('La création de compte n\'existe pas en mode démo.'); },
     async signOut() { api.setRole('anon'); },
     async resetPassword() { throw new Error('Indisponible en mode démo.'); },
     async invoke() { throw new Error('Indisponible en mode démo.'); },
@@ -274,6 +274,15 @@ export function createDemoApi(): DemoApi {
             db.refused.push(a.p_user);
             db.club_join_requests = db.club_join_requests.filter(x => x.user_id !== a.p_user);
           }
+          return done();
+        }
+        case 'club_delete_account': {
+          needStaff();
+          if (!db.refused.includes(a.p_user)) throw new Error('Seul un compte refusé peut être supprimé : refuse-le d\'abord.');
+          if (db.club_members.some(m => m.user_id === a.p_user)) throw new Error('Ce compte est rattaché à un adhérent.');
+          db.refused = db.refused.filter(x => x !== a.p_user);
+          db.accounts = db.accounts.filter(x => x.user_id !== a.p_user);
+          db.club_join_requests = db.club_join_requests.filter(x => x.user_id !== a.p_user);
           return done();
         }
         case 'club_approve_request': {

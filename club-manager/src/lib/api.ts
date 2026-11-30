@@ -19,7 +19,7 @@ export type TableName =
 export type Rpc =
   | 'club_request_join' | 'club_approve_request' | 'club_register' | 'club_unregister'
   | 'club_set_clock' | 'club_save_seats' | 'club_finish' | 'club_reopen' | 'club_hu_round'
-  | 'club_account_status' | 'club_accounts' | 'club_pending_count' | 'club_validate_account' | 'club_refuse_account'
+  | 'club_account_status' | 'club_accounts' | 'club_pending_count' | 'club_validate_account' | 'club_refuse_account' | 'club_delete_account'
   | 'club_bar_load' | 'club_bar_detail' | 'club_bar_report' | 'club_bar_counter' | 'club_bar_take' | 'club_bar_undo'
   | 'club_bar_declare' | 'club_bar_withdraw' | 'club_bar_decide' | 'club_bar_receive' | 'club_bar_adjust'
   | 'club_bar_remind' | 'club_bar_seen' | 'club_bar_save_item' | 'club_bar_move_item' | 'club_bar_save_settings'
@@ -37,7 +37,8 @@ export interface Api {
   user(): Promise<AuthUser | null>;
   onAuth(cb: (user: AuthUser | null, event: string) => void): () => void;
   signIn(email: string, password: string): Promise<void>;
-  signUp(email: string, password: string, username: string): Promise<void>;
+  /** confirm : un e-mail de confirmation est parti ; sinon, le compte est déjà ouvert. */
+  signUp(email: string, password: string, username: string): Promise<{ confirm: boolean }>;
   signOut(): Promise<void>;
   resetPassword(email: string): Promise<void>;
   updatePassword(password: string): Promise<void>;

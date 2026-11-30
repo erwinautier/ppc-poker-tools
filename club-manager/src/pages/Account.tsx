@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, useClub } from '../lib/club';
+import { useRoute } from '../lib/router';
 import { ROLE_HINT, ROLE_LABEL } from '../lib/types';
 import { Field, Icon, useAction, useToast } from '../components/ui';
 
@@ -54,7 +55,9 @@ function JoinForm({ pending }: { pending: string | null }) {
 
 function Login() {
   const { refresh } = useClub();
-  const [mode, setMode] = useState<'login' | 'signup' | 'reset'>('login');
+  // #/compte?creer : lien « Créer un compte » de la page Rejoindre.
+  const [mode, setMode] = useState<'login' | 'signup' | 'reset'>(useRoute().query.has('creer') ? 'signup' : 'login');
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -70,9 +73,23 @@ function Login() {
         await refresh();
         location.hash = '#/';
       } else if (mode === 'signup') {
-        await api.signUp(email, password, username.trim());
-        setInfo('Compte créé. Ouvre le lien reçu par e-mail pour le confirmer. Le club validera ensuite ton compte.');
-        setMode('login');
+        let confirm: boolean;
+        try {
+          ({ confirm } = await api.signUp(email, password, username.trim()));
+        } catch (e) {
+          // Une adresse a un seul compte : on propose de s'y connecter plutôt que d'échouer.
+          if (!/already registered/i.test(e instanceof Error ? e.message : String(e))) throw e;
+          setMode('login');
+          setInfo('Un compte existe déjà avec cette adresse. Connecte-toi avec son mot de passe, ou choisis « Mot de passe oublié ».');
+          return;
+        }
+        if (confirm) {
+          setInfo('Compte créé. Ouvre le lien reçu par e-mail pour confirmer ton adresse. Le club validera ensuite ton compte.');
+          setMode('login');
+        } else {
+          await refresh();
+          toast('Compte créé. Le club va maintenant le valider.');
+        }
       } else {
         await api.resetPassword(email);
         setInfo('E-mail envoyé : suis le lien pour choisir un nouveau mot de passe.');
