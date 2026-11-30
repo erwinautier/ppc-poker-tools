@@ -40,6 +40,15 @@ export class HaError extends Error {
 }
 
 export const haBase = (sandbox: boolean) => sandbox ? 'https://api.helloasso-sandbox.com' : 'https://api.helloasso.com';
+/** Le club se présente : certains filtres refusent les appels anonymes venus de serveurs. */
+export const HA_AGENT = 'PPC-Poker-Tools/1.0 (+https://www.penthievre-poker-club.fr)';
+
+/** Pour le journal du serveur : la réponse d'un refus, sans balises, et qui l'a renvoyée. */
+async function why(r: Response): Promise<string> {
+  const text = (await r.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const by = [r.headers.get('server'), r.headers.get('cf-ray') && `cf-ray ${r.headers.get('cf-ray')}`].filter(Boolean).join(', ');
+  return [by && `[${by}]`, text].filter(Boolean).join(' ');
+}
 
 export interface OpenCheckout {
   /** En centimes. */
@@ -63,10 +72,10 @@ export function helloasso(cfg: HaConfig, store: TokenStore, http: typeof fetch =
   async function fresh(): Promise<string> {
     const r = await http(`${base}/oauth2/token`, {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', 'user-agent': HA_AGENT },
       body: new URLSearchParams({ grant_type: 'client_credentials', client_id: cfg.clientId, client_secret: cfg.clientSecret }).toString(),
     });
-    if (!r.ok) throw new HaError(`HelloAsso refuse la connexion du club (${r.status}) : vérifie les clés.`, r.status);
+    if (!r.ok) throw new HaError(`HelloAsso refuse la connexion du club (${r.status}) : vérifie les clés. ${await why(r)}`.trim(), r.status);
     const j = await r.json() as { access_token?: string; expires_in?: number };
     if (!j.access_token) throw new HaError('Réponse inattendue de HelloAsso.', 502);
     // Une marge d'une minute : le jeton ne doit pas expirer en route.
@@ -76,15 +85,12 @@ export function helloasso(cfg: HaConfig, store: TokenStore, http: typeof fetch =
 
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const url = `${base}/v5/organizations/${encodeURIComponent(cfg.organization)}${path}`;
-    const send = (token: string) => http(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}`, accept: 'application/json' } });
+    const send = (token: string) => http(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': HA_AGENT } });
     let r = await send(await store.get() ?? await fresh());
     // Jeton révoqué ou expiré plus tôt que prévu : un seul nouvel essai.
     if (r.status === 401) r = await send(await fresh());
     if (r.status === 409) throw new HaError('Le compte HelloAsso du club ne peut pas encore recevoir de paiement (vérification en cours).', 409);
-    if (!r.ok) {
-      const detail = await r.text().catch(() => '');
-      throw new HaError(`HelloAsso a répondu ${r.status}.${detail ? ` ${detail.slice(0, 300)}` : ''}`, r.status);
-    }
+    if (!r.ok) throw new HaError(`HelloAsso a répondu ${r.status}. ${await why(r)}`.trim(), r.status);
     return await r.json() as T;
   }
 
