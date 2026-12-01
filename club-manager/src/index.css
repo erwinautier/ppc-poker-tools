@@ -147,6 +147,12 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
 .titem .side { display: grid; justify-items: end; gap: 6px; }
 @media (max-width: 560px) { .titem { grid-template-columns: 46px minmax(0, 1fr); gap: 4px 12px; } .titem .side { grid-column: 2; justify-items: start; } }
 
+/* Agenda public (pages/Agenda.tsx) */
+.agenda-month { font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--signature); padding: 12px 0 2px; }
+.agenda-welcome { display: grid; gap: 12px; margin-bottom: 16px; border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.agenda-welcome p { font-size: .9rem; line-height: 1.5; color: var(--text-muted); }
+.agenda-welcome b { color: var(--text); }
+
 /* ── Billet « en direct » ──────────────────────────────────────────────── */
 .ticket { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-left: 6px solid var(--danger); border-radius: 14px; padding: 16px; text-decoration: none; color: inherit; }
 .ticket:hover { background: var(--surface2); }

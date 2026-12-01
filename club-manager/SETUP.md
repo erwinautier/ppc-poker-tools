@@ -324,6 +324,21 @@ La page **Rejoindre le club** mène directement à la création de compte
 (`/club/#/compte?creer`). Si l'adresse a déjà un compte, l'écran propose de s'y connecter
 ou de choisir « Mot de passe oublié ».
 
+## 2 quindecies. L'agenda public
+
+La page **Agenda** (`/club/#/agenda`) montre à tous, visiteurs compris, les tournois à
+venir et en cours : nom, date et heure, format, état des inscriptions, nombre d'inscrits
+et de places. Pour l'activer, exécute `supabase/016_club_agenda.sql` (une fois ; il
+n'ajoute qu'une fonction, sans toucher aux données). Le bilan affiche `fonction_agenda = 1`
+et le nombre de tournois à l'agenda.
+
+Rien d'autre n'est dévoilé : ni les noms des joueurs, ni la description, ni la structure.
+Le lieu n'apparaît que pour un tournoi « Public », déjà visible de tous. Les brouillons et
+les tournois annulés ou terminés n'y figurent pas. S'inscrire demande toujours un compte
+validé : le bouton « Se connecter pour s'inscrire » mène à la connexion, puis au tournoi.
+
+Si tu relances un jour `001_club.sql`, relance celui-ci ensuite.
+
 ## 3. Autoriser le lien « mot de passe oublié »
 
 Dans **Authentication > URL Configuration > Redirect URLs**, ajoute l'adresse

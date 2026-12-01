@@ -198,6 +198,7 @@
       text-align: center;
     }
     .notice b { color: var(--text); }
+    .notice a { color: var(--ppc-or); font-weight: 700; }
     .app-card { position: relative; }
     .lock-badge { display: none; }
     .app-card.locked { cursor: not-allowed; }
@@ -609,7 +610,7 @@
 
   <script type="module">
     // Outils réservés aux adhérents : cadenas sur les cartes tant que le compte n'est pas validé.
-    // Seules l'Académie (Initiation) et la page « Rejoindre le club » restent ouvertes ;
+    // Seules l'Académie (Initiation), l'agenda du Club et la page « Rejoindre le club » restent ouvertes ;
     // chaque app vérifie aussi de son côté (voir shared/ppc-acces.js).
     import { getAccess, goLogin, refreshAccess, subscribeAccess } from '../shared/ppc-acces.js';
     const cards = document.querySelectorAll('[data-members]');
@@ -631,9 +632,9 @@
     });
     login.addEventListener('click', () => goLogin());
     const TEXT = {
-      visitor: '<b>Les outils du club sont réservés aux adhérents.</b> Connecte-toi pour y accéder. L’Académie (parcours Initiation) est ouverte à tous.',
+      visitor: '<b>Les outils du club sont réservés aux adhérents.</b> Connecte-toi pour y accéder. L’Académie (parcours Initiation) et l’<a href="/club/#/agenda">agenda des tournois</a> sont ouverts à tous.',
       unknown: '<b>Connexion à rafraîchir.</b> Vérifie ton accès pour ouvrir les outils du club. L’Académie (parcours Initiation) reste ouverte.',
-      pending: '<b>Ton compte attend la validation du bureau.</b> Les outils du club s’ouvriront dès qu’il sera validé. En attendant, l’Académie (parcours Initiation) t’est ouverte.',
+      pending: '<b>Ton compte attend la validation du bureau.</b> Les outils du club s’ouvriront dès qu’il sera validé. En attendant, l’Académie (parcours Initiation) et l’<a href="/club/#/agenda">agenda des tournois</a> te sont ouverts.',
       refused: '<b>Ton compte n’est pas validé par le club.</b> Pour toute question, écris au bureau. L’Académie (parcours Initiation) reste ouverte.',
     };
     function apply() {
