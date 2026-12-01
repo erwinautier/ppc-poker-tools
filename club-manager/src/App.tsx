@@ -45,7 +45,8 @@ function Shell() {
   const route = useRoute();
   const [a = '', b = '', c = ''] = route.parts;
 
-  useEffect(() => { document.title = a === 'agenda' ? 'Agenda du club · PPC' : 'Championnats et tournois · PPC'; }, [a, b]);
+  const agendaTitle = a === 'agenda' || (a === '' && club.ready && club.account !== 'ok');
+  useEffect(() => { document.title = agendaTitle ? 'Agenda du club · PPC' : 'Championnats et tournois · PPC'; }, [a, b, agendaTitle]);
 
   // Le reste de la suite apprend d'ici si le compte est validé ; un adhérent qui vient de se
   // connecter retourne à la page qui l'avait envoyé ici (outil sous cadenas).
@@ -83,7 +84,8 @@ function Shell() {
       // Retour de HelloAsso sans session : la fenêtre que l'appli installée (iPhone surtout)
       // ouvre pour le paiement. Le paiement est confirmé au serveur par HelloAsso lui-même.
       const back = haReturn(location.search);
-      return back ? <HaBack kind={back.kind} link={!!back.link} /> : <MembersOnly />;
+      // L'accueil du Club (carte de l'accueil de la suite, appli installée) : l'agenda, ouvert à tous.
+      return back ? <HaBack kind={back.kind} link={!!back.link} /> : a === '' ? <Agenda /> : <MembersOnly />;
     }
     const staffOnly = (node: React.ReactNode) => club.isStaff ? node : <Forbidden />;
     const adminOnly = (node: React.ReactNode) => club.isAdmin ? node : <Forbidden who="administrateurs" />;
@@ -159,7 +161,7 @@ function TopBar({ section }: { section: string }) {
   const member = useClub().account === 'ok';
   const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; tail?: string; desktop?: boolean }[] = !member ? [
     // Sans compte validé : le Club est sous cadenas, il ne reste que l'agenda et la connexion.
-    { href: '#/agenda', label: 'Agenda', icon: 'calendar', on: section === 'agenda' },
+    { href: '#/agenda', label: 'Agenda', icon: 'calendar', on: section === 'agenda' || section === '' },
     { href: '#/compte', label: user ? 'Mon compte' : 'Connexion', short: user ? 'Compte' : 'Connexion', icon: 'user', on: section === 'compte' },
   ] : [
     { href: '#/', label: 'Accueil', icon: 'home', on: section === '' },
