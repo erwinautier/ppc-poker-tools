@@ -583,7 +583,11 @@
     </div>
 
     <div class="footer">
-      <img src="logo-ppc-signature.webp" alt="" class="signature only-nuit" width="1126" height="838" loading="lazy" />
+      <!-- Reflet qui balaye le logo ; image fixe si l'appareil réduit les animations -->
+      <picture>
+        <source srcset="logo-ppc-signature.webp" media="(prefers-reduced-motion: reduce)" />
+        <img src="logo-ppc-signature-anime.webp" alt="" class="signature only-nuit" width="360" height="266" loading="lazy" />
+      </picture>
       <p>Les ranges créées dans l'éditeur sont disponibles directement dans le trainer et le calculateur.</p>
       <p><a class="install-link" href="/installer">📲 Installer l'appli sur ton téléphone</a></p>
       <p><a class="legal-link" href="/mentions-legales">Mentions légales</a></p>
