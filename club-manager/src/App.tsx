@@ -26,6 +26,7 @@ import { PlayerPage } from './pages/Player';
 import { Account, NewPassword } from './pages/Account';
 import { JoinPageEdit } from './pages/JoinPage';
 import { LegalPageEdit } from './pages/LegalPageEdit';
+import { Agenda } from './pages/Agenda';
 
 export default function App() {
   return (
@@ -44,7 +45,7 @@ function Shell() {
   const route = useRoute();
   const [a = '', b = '', c = ''] = route.parts;
 
-  useEffect(() => { document.title = 'Championnats et tournois · PPC'; }, [a, b]);
+  useEffect(() => { document.title = a === 'agenda' ? 'Agenda du club · PPC' : 'Championnats et tournois · PPC'; }, [a, b]);
 
   // Le reste de la suite apprend d'ici si le compte est validé ; un adhérent qui vient de se
   // connecter retourne à la page qui l'avait envoyé ici (outil sous cadenas).
@@ -72,10 +73,12 @@ function Shell() {
   );
 
   function page() {
-    // Sans compte validé : seules la connexion et la page d'un tournoi (liens de « Rejoindre »)
-    // restent ouvertes ; l'horloge grand écran et la tablette du comptoir passent plus haut.
-    // Le QR code de paiement d'un non-premium : sa clé suffit, sans compte (011).
+    // Sans compte validé : seules la connexion, l'agenda et la page d'un tournoi (liens de
+    // « Rejoindre ») restent ouvertes ; l'horloge grand écran et la tablette du comptoir passent
+    // plus haut. Le QR code de paiement d'un non-premium : sa clé suffit, sans compte (011).
     if (a === 'payer' && b) return <PayLinkPage key={b} k={b} />;
+    // L'agenda : dates, formats et places des tournois à venir, sans nom de joueur (016).
+    if (a === 'agenda') return <Agenda />;
     if (club.account !== 'ok' && a !== 'compte' && !(a === 't' && b && c !== 'modifier')) {
       // Retour de HelloAsso sans session : la fenêtre que l'appli installée (iPhone surtout)
       // ouvre pour le paiement. Le paiement est confirmé au serveur par HelloAsso lui-même.
@@ -155,7 +158,8 @@ function TopBar({ section }: { section: string }) {
   const barCount = todo(d);
   const member = useClub().account === 'ok';
   const items: { href: string; label: string; short?: string; icon: IconName; on: boolean; count?: number; what?: string; tail?: string; desktop?: boolean }[] = !member ? [
-    // Sans compte validé : le Club est sous cadenas, il ne reste que la connexion.
+    // Sans compte validé : le Club est sous cadenas, il ne reste que l'agenda et la connexion.
+    { href: '#/agenda', label: 'Agenda', icon: 'calendar', on: section === 'agenda' },
     { href: '#/compte', label: user ? 'Mon compte' : 'Connexion', short: user ? 'Compte' : 'Connexion', icon: 'user', on: section === 'compte' },
   ] : [
     { href: '#/', label: 'Accueil', icon: 'home', on: section === '' },

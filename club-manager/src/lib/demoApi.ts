@@ -265,6 +265,21 @@ export function createDemoApi(): DemoApi {
           const u = user();
           return (!u ? 'none' : db.club_members.some(m => m.user_id === u.id) ? 'ok' : db.refused.includes(u.id) ? 'refused' : 'pending') as T;
         }
+        case 'club_agenda': {
+          // Comme club_agenda (016) : tournois en cours et à venir, publics ou non, sans les noms.
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const count = (id: string, status: string) => db.club_entries.filter(e => e.tournament_id === id && e.status === status).length;
+          return db.club_tournaments
+            .filter(x => x.status === 'running' || (['open', 'closed'].includes(x.status) && Date.parse(x.starts_at) >= today.getTime()))
+            .sort((x, y) => x.starts_at.localeCompare(y.starts_at))
+            .slice(0, 50)
+            .map(x => ({
+              id: x.id, name: x.name, starts_at: x.starts_at, status: x.status, format: x.settings?.format ?? 'mtt',
+              venue: x.visibility === 'public' ? x.venue : '', registered: count(x.id, 'registered'), waitlist: count(x.id, 'waitlist'),
+              max_players: x.max_players, is_public: x.visibility === 'public',
+            })) as T;
+        }
         case 'club_pending_count':
           return (staff() ? db.accounts.filter(x => x.confirmed && !db.refused.includes(x.user_id) && !db.club_members.some(m => m.user_id === x.user_id)).length : 0) as T;
         case 'club_refuse_account': {

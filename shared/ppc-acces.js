@@ -3,8 +3,8 @@
  *
  * Sans compte validé par le club, seuls l'Académie (parcours Initiation) et la page
  * « Rejoindre le club » sont ouverts ; tout le reste affiche un cadenas. Exceptions
- * gérées par chaque app : horloge grand écran et tablette du comptoir (Le Club), page
- * d'un tournoi (liens de « Rejoindre »), main partagée par lien (Carnet).
+ * gérées par chaque app : agenda, horloge grand écran et tablette du comptoir (Le Club),
+ * page d'un tournoi (liens de « Rejoindre »), main partagée par lien (Carnet).
  *
  * Adhérent = compte dont la fiche existe au club (fonction club_account_status du
  * script 002 : « ok »). La réponse est mémorisée par compte dans ce navigateur
@@ -176,7 +176,7 @@ export function mountLock(el, what = 'Cet outil', opts = {}) {
           ${login}
           ${level === 'visitor' ? '<a class="ppc-lock-btn" href="/rejoindre/">Rejoindre le club</a>' : ''}
         </div>
-        <div class="ppc-lock-links"><a href="/">Accueil</a> · <a href="/initiation/">Académie (Initiation, ouverte à tous)</a></div>
+        <div class="ppc-lock-links"><a href="/">Accueil</a> · <a href="/club/#/agenda">Agenda du club</a> · <a href="/initiation/">Académie (Initiation, ouverte à tous)</a></div>
       </div>
     </div>`;
   el.querySelector('[data-ppc-login]')?.addEventListener('click', () => goLogin());
