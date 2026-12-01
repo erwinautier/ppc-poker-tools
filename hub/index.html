@@ -330,6 +330,14 @@
       line-height: 1.6;
       margin-bottom: 18px;
     }
+    /* Le Club sans compte validé : seul l'agenda est ouvert (voir le script d'accès plus bas) */
+    .app-open {
+      margin: -8px 0 16px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--ppc-or);
+    }
     .app-tags {
       display: flex;
       gap: 6px;
@@ -478,19 +486,21 @@
 
     <div class="grid">
 
-      <a href="/club/" data-members class="app-card or">
+      <!-- Pas de cadenas : sans compte validé, Le Club s'ouvre sur l'agenda des tournois. -->
+      <a href="/club/" data-club class="app-card or">
         <div class="app-icon">📅</div>
         <div class="app-name">Le Club</div>
         <p class="app-desc">
           Championnats, tournois (MTT, Sit'N Go, heads-up) et inscriptions. L'horloge en direct sur grand écran et sur ton téléphone, les tables, les KO et les classements de la saison.
         </p>
+        <p class="app-open" data-club-open hidden>Ouvert à tous : l'agenda des tournois. Inscriptions, horloge et classements sont réservés aux adhérents.</p>
         <div class="app-tags">
           <span class="tag">Inscriptions</span>
           <span class="tag">Horloge</span>
           <span class="tag">Classements</span>
         </div>
         <div class="app-cta">
-          <span>Entrer au club</span>
+          <span data-club-cta>Entrer au club</span>
           <span class="arrow">→</span>
         </div>
       </a>
@@ -611,11 +621,14 @@
   <script type="module">
     // Outils réservés aux adhérents : cadenas sur les cartes tant que le compte n'est pas validé.
     // Seules l'Académie (Initiation), l'agenda du Club et la page « Rejoindre le club » restent ouvertes ;
-    // chaque app vérifie aussi de son côté (voir shared/ppc-acces.js).
+    // chaque app vérifie aussi de son côté (voir shared/ppc-acces.js). La carte du Club n'a pas de
+    // cadenas : sans compte validé, Le Club s'ouvre sur l'agenda des tournois.
     import { getAccess, goLogin, refreshAccess, subscribeAccess } from '../shared/ppc-acces.js';
     const cards = document.querySelectorAll('[data-members]');
     const login = document.querySelector('[data-login]');
     const notice = document.querySelector('[data-notice]');
+    const clubOpen = document.querySelector('[data-club-open]');
+    const clubCta = document.querySelector('[data-club-cta]');
     const PADLOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     cards.forEach(card => {
       const badge = document.createElement('span');
@@ -648,6 +661,8 @@
       login.hidden = !(level === 'visitor' || level === 'unknown');
       login.textContent = level === 'unknown' ? 'Vérifier mon accès' : 'Se connecter';
       notice.hidden = !locked;
+      clubOpen.hidden = !locked;
+      clubCta.textContent = locked ? 'Voir l’agenda des tournois' : 'Entrer au club';
       notice.innerHTML = TEXT[level] ?? '';
     }
     subscribeAccess(apply);

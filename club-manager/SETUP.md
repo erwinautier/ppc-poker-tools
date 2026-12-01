@@ -332,6 +332,9 @@ et de places. Pour l'activer, exécute `supabase/016_club_agenda.sql` (une fois 
 n'ajoute qu'une fonction, sans toucher aux données). Le bilan affiche `fonction_agenda = 1`
 et le nombre de tournois à l'agenda.
 
+Sans compte validé, la carte « Le Club » de l'accueil n'a pas de cadenas : elle ouvre
+Le Club sur cet agenda. Toutes les autres pages du Club restent sous cadenas.
+
 Rien d'autre n'est dévoilé : ni les noms des joueurs, ni la description, ni la structure.
 Le lieu n'apparaît que pour un tournoi « Public », déjà visible de tous. Les brouillons et
 les tournois annulés ou terminés n'y figurent pas. S'inscrire demande toujours un compte
