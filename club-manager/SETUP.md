@@ -342,6 +342,33 @@ validé : le bouton « Se connecter pour s'inscrire » mène à la connexion, pu
 
 Si tu relances un jour `001_club.sql`, relance celui-ci ensuite.
 
+## 2 sexdecies. Fusionner deux fiches d'adhérent
+
+Une même personne peut se retrouver avec deux fiches : un deuxième compte créé puis
+validé, ou une fiche sans compte (venue en invitée, avec son ardoise) puis une nouvelle
+fiche à la validation de son compte. Elle peut aussi avoir joué des tournois en invitée,
+inscrite à son nom sans fiche. Pour tout réunir, exécute
+`supabase/017_club_merge.sql` (une fois ; il n'ajoute que des fonctions, sans toucher
+aux données : on peut l'exécuter avant la mise en ligne).
+
+Dans **Adhérents**, ouvre la fiche (crayon), puis **Fusionner avec une autre fiche** :
+- **Une autre fiche** : tournois (donc points et KO du championnat), consos, paiements,
+  rappels et remboursements de la buvette passent sur une seule fiche, puis l'autre
+  disparaît. La fiche qui reste est celle qui a un compte : la personne se connecte comme
+  avant, aucun e-mail n'est envoyé. Si les deux ont un compte, le second passe avec les
+  comptes refusés (tu peux ensuite le supprimer). Le récapitulatif montre, avant de
+  valider, les tournois et le solde de la buvette de chaque fiche, et laisse choisir le
+  nom gardé.
+- **Un invité des tournois** : ses inscriptions (même nom, majuscules et espaces ignorés)
+  passent sur la fiche ; ses résultats comptent alors pour son classement.
+
+Refus si les deux fiches (ou la fiche et l'invité) sont inscrites au même tournoi. La
+fiche d'un gestionnaire, d'un administrateur ou de la trésorerie ne se fusionne que par
+un administrateur ; la fiche qui reste garde le rôle le plus élevé et la date premium la
+plus lointaine. Une fusion est définitive.
+
+Si tu relances un jour `001_club.sql`, relance celui-ci ensuite.
+
 ## 3. Autoriser le lien « mot de passe oublié »
 
 Dans **Authentication > URL Configuration > Redirect URLs**, ajoute l'adresse
@@ -381,11 +408,16 @@ garde les outils mais n'entre plus dans l'espace du club.
 ## Le soir du tournoi
 
 1. Onglet **Joueurs** : pointer « Sur place ».
-2. Onglet **Tables** : tirer les places au sort.
+2. Onglet **Tables** : tirer les places au sort. Avant le lancement, un plan de chaque
+   table montre qui est assis où.
 3. Onglet **Direct** : lancer. **Écran d'horloge** sur la télé ou le vidéoprojecteur,
    puis « Son coupé » pour activer le son, et « Plein écran ».
 4. Depuis un téléphone, onglet **Direct** : bouton **KO** à chaque élimination. Tous
    les écrans suivent.
+   Dès qu'une table est à fermer, que la table finale peut se former ou que deux tables
+   ont deux joueurs d'écart, une fenêtre le propose d'office à l'équipe (« Plus tard »
+   la referme jusqu'à la prochaine élimination, un bandeau la rappelle) ; après coup,
+   elle dit qui va où, à annoncer à la salle.
 5. Quand il ne reste qu'un joueur : **Valider le classement**. Les points du
    championnat se calculent seuls.
 

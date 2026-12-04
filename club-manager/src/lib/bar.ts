@@ -272,6 +272,10 @@ export const UNDO_MINUTES = 10;
 
 const nf = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const money = (cents: number) => `${nf.format(cents / 100).replace(/ /g, ' ')} €`;
+/** Un solde affiché : « + » pour une avance, « − » pour une dette (« due » positif = ce qui est dû). */
+export const signedDue = (due: number) => due > 0 ? `−${money(due)}` : due < 0 ? `+${money(-due)}` : money(0);
+/** Sa couleur : vert pour une avance, rouge pour une dette (classes .credit et .debt). */
+export const dueClass = (due: number) => due > 0 ? 'debt' : due < 0 ? 'credit' : '';
 /** Saisie en euros vers des centimes exacts. */
 export const cents = (euros: number) => Math.round(euros * 100);
 

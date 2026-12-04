@@ -46,7 +46,7 @@ export function ChampionshipPage({ id, tab }: { id: string; tab: string }) {
 
       {running.length > 0 && (current === '' || current === 'ko') && (
         <div className="card note row between no-print" style={{ marginBottom: 16 }}>
-          <Switch label={`Inclure ${running.map(t => t.name).join(', ')} (en direct)`} hint="Classement provisoire : chaque joueur en course compte la place qui lui est assurée" checked={withLive} onChange={setWithLive} />
+          <Switch label={`Inclure ${running.map(t => t.name).join(', ')} (en direct)`} hint="Classement provisoire : un joueur éliminé marque les points de sa place ; ceux encore en jeu, surlignés en orange, n'en marquent pas encore" checked={withLive} onChange={setWithLive} />
           <a className="btn sm" href={`#/t/${running[0].id}/direct`}>Suivre</a>
         </div>
       )}
@@ -57,7 +57,7 @@ export function ChampionshipPage({ id, tab }: { id: string; tab: string }) {
           <div className="row no-print">
             <button className="btn sm" onClick={() => download(`${c.name} ${c.season}.csv`, csv([
               ['Rang', 'Joueur', 'Total', 'Manches', 'Victoires', 'KO', ...played.map(t => t.name)],
-              ...rows.map(r => [r.rank, r.name, r.total, r.played, r.wins, r.kos, ...played.map(t => r.cells.get(t.id)?.points ?? '')]),
+              ...rows.map(r => [r.rank, r.name, r.total, r.played, r.wins, r.kos, ...played.map(t => { const x = r.cells.get(t.id); return x?.inPlay ? 'encore en jeu' : x?.points ?? ''; })]),
             ]), 'text/csv')}><Icon name="download" size={15} />Exporter (CSV)</button>
             <button className="btn sm" onClick={() => window.print()}>Imprimer</button>
           </div>
@@ -106,16 +106,17 @@ function Standings({ rows, played, c, meId, linked }: { rows: Row[]; played: Tou
         </tr></thead>
         <tbody>
           {rows.map(r => (
-            <tr key={r.key} className={`p${r.rank} ${r.memberId && r.memberId === meId ? 'me' : ''}`}>
+            <tr key={r.key} className={`p${r.rank} ${r.memberId && r.memberId === meId ? 'me' : ''} ${r.inPlay ? 'inplay' : ''}`}>
               <td className="pos">{r.rank}</td>
-              <td>{r.memberId && linked ? <a href={`#/j/${r.memberId}`}>{r.name}</a> : <b>{r.name}</b>}</td>
+              <td>{r.memberId && linked ? <a href={`#/j/${r.memberId}`}>{r.name}</a> : <b>{r.name}</b>}{r.inPlay && <span className="tag inplay">encore en jeu</span>}</td>
               <td className="num total">{f.num(r.total)}</td>
               <td className="num">{r.played}</td>
               <td className="num">{r.wins || ''}</td>
               <td className="num">{r.kos ? f.num(r.kos) : ''}</td>
               {played.map(t => {
                 const x = r.cells.get(t.id);
-                return <td key={t.id} className="mid">{x && <><span className={x.counted ? '' : 'dropped'} title={x.counted ? undefined : 'Résultat non retenu'}>{f.num(x.points)}</span><span className="cellpos">{x.provisional ? 'en cours' : f.ordinal(x.position)}</span></>}</td>;
+                if (x?.inPlay) return <td key={t.id} className="mid"><span className="cellpos inplay">encore en jeu</span></td>;
+                return <td key={t.id} className="mid">{x && <><span className={x.counted ? '' : 'dropped'} title={x.counted ? undefined : 'Résultat non retenu'}>{f.num(x.points)}</span><span className="cellpos" title={x.provisional ? 'Tournoi en cours' : undefined}>{f.ordinal(x.position)}</span></>}</td>;
               })}
             </tr>
           ))}

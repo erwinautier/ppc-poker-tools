@@ -42,6 +42,8 @@ export interface Cell {
   points: number;
   counted: boolean;
   provisional: boolean;
+  /** Tournoi en cours, joueur pas encore éliminé : aucun point tant que sa place n'est pas connue. */
+  inPlay: boolean;
 }
 
 export interface Row {
@@ -57,6 +59,8 @@ export interface Row {
   best: number;
   average: number;
   cells: Map<string, Cell>;
+  /** Encore en jeu dans un tournoi en cours. */
+  inPlay: boolean;
 }
 
 export interface StandingsInput {
@@ -66,7 +70,10 @@ export interface StandingsInput {
   knockouts: Knockout[];
 }
 
-/** Points d'un tournoi pour chaque joueur engagé. */
+/**
+ * Points d'un tournoi pour chaque joueur engagé. Tournoi en cours : un joueur
+ * éliminé marque les points de sa place ; un joueur encore en jeu n'en marque aucun.
+ */
 export function tournamentCells(t: Tournament, scoring: Scoring, entries: Entry[], knockouts: Knockout[]): (Cell & { entry: Entry; bounty: number })[] {
   // Sit'N Go : la place et les points se comptent parmi les joueurs de sa table.
   return outcomes(t, entries, knockouts).map(o => ({
@@ -79,7 +86,8 @@ export function tournamentCells(t: Tournament, scoring: Scoring, entries: Entry[
     bounty: o.bounty,
     counted: true,
     provisional: t.status !== 'finished',
-    points: points(scoring, {
+    inPlay: o.provisional,
+    points: o.provisional ? 0 : points(scoring, {
       position: o.position, players: o.field, kos: o.kos,
       bountyPts: t.settings.bounty.mode !== 'none' && t.settings.bounty.unit === 'pts' ? o.bounty : 0,
       adjust: Number(o.entry.points_adjust) || 0,
@@ -112,7 +120,7 @@ export function standings({ scoring, tournaments, entries, knockouts }: Standing
       const key = entry.member_id ?? `invite:${entry.name.trim().toLocaleLowerCase('fr')}`;
       let row = rows.get(key);
       if (!row) {
-        row = { key, memberId: entry.member_id, name: entry.name, rank: 0, total: 0, played: 0, wins: 0, podiums: 0, kos: 0, best: 0, average: 0, cells: new Map() };
+        row = { key, memberId: entry.member_id, name: entry.name, rank: 0, total: 0, played: 0, wins: 0, podiums: 0, kos: 0, best: 0, average: 0, cells: new Map(), inPlay: false };
         rows.set(key, row);
       }
       row.name = entry.name;
@@ -123,20 +131,24 @@ export function standings({ scoring, tournaments, entries, knockouts }: Standing
   const list = [...rows.values()];
   for (const row of list) {
     const cells = [...row.cells.values()];
-    const byPoints = [...cells].sort((a, b) => b.points - a.points);
+    // Une manche encore en jeu ne prend pas la place d'un résultat retenu.
+    const byPoints = cells.filter(c => !c.inPlay).sort((a, b) => b.points - a.points);
     byPoints.forEach((c, i) => { c.counted = scoring.bestOf === null || i < scoring.bestOf; });
+    row.inPlay = cells.some(c => c.inPlay);
+    const placed = cells.filter(c => !c.inPlay);
     row.total = r1(byPoints.filter(c => c.counted).reduce((s, c) => s + c.points, 0));
     row.played = cells.length;
     const done = cells.filter(c => !c.provisional);
     row.wins = done.filter(c => c.position === 1).length;
     row.podiums = done.filter(c => c.position <= 3).length;
     row.kos = Math.round(cells.reduce((s, c) => s + c.kos, 0) * 100) / 100;
-    row.best = cells.length ? Math.min(...cells.map(c => c.position)) : 0;
-    row.average = cells.length ? r1(cells.reduce((s, c) => s + c.position, 0) / cells.length) : 0;
+    row.best = placed.length ? Math.min(...placed.map(c => c.position)) : 0;
+    row.average = placed.length ? r1(placed.reduce((s, c) => s + c.position, 0) / placed.length) : 0;
   }
 
+  const settled = (r: Row) => [...r.cells.values()].filter(c => !c.inPlay);
   const cmp = (a: Row, b: Row) =>
-    b.total - a.total || countback([...a.cells.values()], [...b.cells.values()]) || b.kos - a.kos;
+    b.total - a.total || countback(settled(a), settled(b)) || b.kos - a.kos;
   list.sort((a, b) => cmp(a, b) || a.name.localeCompare(b.name, 'fr'));
   list.forEach((row, i) => {
     row.rank = i > 0 && cmp(list[i - 1], row) === 0 ? list[i - 1].rank : i + 1;

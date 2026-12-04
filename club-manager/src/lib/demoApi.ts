@@ -4,7 +4,7 @@
  */
 import { keyOf as pk, type Api, type AuthUser, type Query, type TableName } from './api';
 import type { BarApi } from './bar';
-import { createDemoBar } from './demoBar';
+import { createDemoBar, slateOf } from './demoBar';
 import { DEMO_USERS, seedDemo, type DemoDb } from './demoData';
 import { cleanFaq, type FaqItem } from './joinPage';
 import { cleanLegal, type LegalData } from './legalPage';
@@ -24,6 +24,8 @@ export interface DemoApi extends Api {
 // randomUUID n'existe pas en http sur le réseau local : la démo doit s'ouvrir sur un téléphone.
 const uid = () => crypto.randomUUID?.() ?? `demo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const clone = <T>(x: T): T => structuredClone(x);
+/** Un nom d'invité, tel que le classement le reconnaît (club_guest_key). */
+const guestKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fr');
 
 export function createDemoApi(): DemoApi {
   let memory: DemoDb | null = null;
@@ -449,6 +451,96 @@ export function createDemoApi(): DemoApi {
           const data = cleanLegal(a.p_data as LegalData);
           db.club_legal_page = [{ id: 1, data, updated_at: new Date().toISOString(), updated_by: user()?.id ?? null }];
           return done(data);
+        }
+        case 'club_merge_members': {
+          // Mêmes règles que club_merge_members (017_club_merge.sql).
+          needStaff();
+          if (!a.p_keep || !a.p_drop || a.p_keep === a.p_drop) throw new Error('Choisis deux fiches différentes.');
+          let k = db.club_members.find(x => x.id === a.p_keep), d = db.club_members.find(x => x.id === a.p_drop);
+          if (!k || !d) throw new Error('Fiche introuvable : recharge la page.');
+          if (me()?.role !== 'admin' && [k, d].some(x => x.role !== 'member' || x.treasurer)) {
+            throw new Error('Seul un administrateur fusionne la fiche d\'un gestionnaire, d\'un administrateur ou de la trésorerie.');
+          }
+          const name = (String(a.p_name ?? '').replace(/\s+/g, ' ').trim() || k.name).slice(0, 60);
+          if (!k.user_id && d.user_id) [k, d] = [d, k];
+          const K = k, D = d;
+          if (D.user_id && D.user_id === user()?.id) throw new Error('Ton compte de connexion serait écarté : garde plutôt ta fiche actuelle.');
+          const live = (e: Entry) => e.status !== 'cancelled';
+          const clash = db.club_tournaments
+            .filter(t => [K, D].every(x => db.club_entries.some(e => e.tournament_id === t.id && e.member_id === x.id && live(e))))
+            .sort((x, y) => y.starts_at.localeCompare(x.starts_at))[0];
+          if (clash) throw new Error(`Les deux fiches sont inscrites au tournoi « ${clash.name} » : retire l'une des deux inscriptions, puis recommence.`);
+          const count = (x: Member) => {
+            const sl = slateOf(db.bar, x);
+            const mine = db.club_entries.filter(e => e.member_id === x.id && live(e));
+            return {
+              entries: mine.length, lines: db.bar.lines.filter(l => l.member_id === x.id && l.cancelled_at === null).length, due: sl.taken - sl.paid, pending: sl.pending,
+              played: mine.filter(e => e.status === 'registered' && ['running', 'finished'].includes(db.club_tournaments.find(t => t.id === e.tournament_id)?.status ?? '')).length,
+            };
+          };
+          const out = { keep: K.id, drop: D.id, name, accounts: Number(!!K.user_id) + Number(!!D.user_id), counts: { [K.id]: count(K), [D.id]: count(D) } };
+          if (a.p_dry) return out as T;
+          // Tournois : une inscription annulée en double disparaît, les autres changent de fiche.
+          const both = (tid: string, x: Member) => db.club_entries.some(e => e.tournament_id === tid && e.member_id === x.id);
+          db.club_entries = db.club_entries.filter(e => !(e.status === 'cancelled' && ((e.member_id === D.id && both(e.tournament_id, K)) || (e.member_id === K.id && both(e.tournament_id, D)))));
+          for (const e of db.club_entries) if (e.member_id === D.id || e.member_id === K.id) { e.member_id = K.id; e.name = name; }
+          // Buvette.
+          const b = db.bar;
+          const move = <R extends object>(rows: R[] | undefined, ...cols: string[]) => {
+            for (const r of rows ?? []) for (const col of cols) if ((r as Record<string, unknown>)[col] === D.id) (r as Record<string, unknown>)[col] = K.id;
+          };
+          if ((b.refunds ?? []).some(r => r.member_id === K.id && r.status === 'asked')) {
+            for (const r of b.refunds ?? []) if (r.member_id === D.id && r.status === 'asked') r.status = 'cancelled';
+          }
+          if ((b.credit ?? []).some(c => c.member_id === K.id)) b.credit = (b.credit ?? []).filter(c => c.member_id !== D.id);
+          if (K.user_id || D.user_id || (b.paylinks ?? []).some(l => l.member_id === K.id && !l.revoked_at)) {
+            for (const l of b.paylinks ?? []) if (l.member_id === D.id && !l.revoked_at) l.revoked_at = new Date().toISOString();
+          }
+          move(b.lines, 'member_id', 'by_member');
+          move(b.payments, 'member_id', 'declared_by', 'decided_by', 'seen_by');
+          move(b.reminders, 'member_id', 'by_member');
+          move(b.refunds, 'member_id', 'done_by');
+          move(b.writeoffs, 'member_id', 'by_member');
+          move(b.credit, 'member_id', 'by_member');
+          move(b.paylinks, 'member_id', 'created_by');
+          // Le second compte ne revient pas « à valider ».
+          if (D.user_id && !db.refused.includes(D.user_id)) db.refused.push(D.user_id);
+          const rank = { member: 0, director: 1, admin: 2 } as const;
+          Object.assign(K, {
+            name, role: rank[D.role] > rank[K.role] ? D.role : K.role, active: K.active || D.active, treasurer: !!(K.treasurer || D.treasurer),
+            premium_until: [K.premium_until, D.premium_until].filter(Boolean).sort().at(-1) ?? K.premium_until,
+            created_at: [K.created_at, D.created_at].sort()[0],
+          });
+          db.club_members = db.club_members.filter(x => x.id !== D.id);
+          return done(out);
+        }
+        case 'club_guest_names': {
+          if (!staff()) return null as T;
+          const groups = new Map<string, { name: string; entries: number; last: string }>();
+          for (const e of db.club_entries.filter(x => !x.member_id && x.status !== 'cancelled')) {
+            const t = db.club_tournaments.find(x => x.id === e.tournament_id);
+            if (!t) continue;
+            const g = groups.get(guestKey(e.name));
+            if (!g) groups.set(guestKey(e.name), { name: e.name, entries: 1, last: t.starts_at });
+            else { g.entries++; if (t.starts_at > g.last) Object.assign(g, { last: t.starts_at, name: e.name }); }
+          }
+          return [...groups.values()].sort((x, y) => y.last.localeCompare(x.last) || x.name.localeCompare(y.name)) as T;
+        }
+        case 'club_claim_guest': {
+          needStaff();
+          const m = db.club_members.find(x => x.id === a.p_member);
+          if (!m) throw new Error('Fiche introuvable : recharge la page.');
+          const g = guestKey(String(a.p_name ?? ''));
+          if (!g) throw new Error('Indique le nom de l\'invité.');
+          const mine = db.club_entries.filter(e => !e.member_id && e.status !== 'cancelled' && guestKey(e.name) === g);
+          const clash = mine.find(e => db.club_entries.some(x => x.tournament_id === e.tournament_id && x.status !== 'cancelled' && (x.member_id === m.id || (x.id !== e.id && !x.member_id && guestKey(x.name) === g))));
+          if (clash) throw new Error(`Au tournoi « ${db.club_tournaments.find(t => t.id === clash.tournament_id)?.name ?? ''} », la fiche et l'invité (ou deux invités de ce nom) sont inscrits ensemble : impossible de les réunir.`);
+          if (mine.length === 0) throw new Error('Aucune inscription d\'invité à ce nom.');
+          const out = { entries: mine.length, name: m.name };
+          if (a.p_dry) return out as T;
+          db.club_entries = db.club_entries.filter(x => !(x.member_id === m.id && x.status === 'cancelled' && mine.some(e => e.tournament_id === x.tournament_id)));
+          for (const e of mine) Object.assign(e, { member_id: m.id, name: m.name });
+          return done(out);
         }
         default: throw new Error(`Fonction inconnue : ${fn}`);
       }

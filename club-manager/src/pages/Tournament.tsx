@@ -13,6 +13,7 @@ import { Live } from '../components/t/Live';
 import { HeadsUp } from '../components/t/HeadsUp';
 import { StructureTab } from '../components/t/StructureTab';
 import { Results } from '../components/t/Results';
+import { Rebalance } from '../components/t/Rebalance';
 
 export function shareUrl(id: string): string {
   return `${location.origin}${import.meta.env.BASE_URL}${isDemo ? '?demo' : ''}#/t/${id}`;
@@ -64,6 +65,8 @@ export function TournamentPage({ id, tab }: { id: string; tab: string }) {
         </div>
       </div>
       {isStaff && t.status !== 'running' && <StaffBar b={b} reload={q.reload} />}
+      {/* Pendant le tournoi : rééquilibrage proposé d'office, sur tous les onglets. */}
+      <Rebalance b={b} reload={q.reload} tab={current} />
       <div className="tabs" role="tablist">
         {visible.map(([k, label]) => <a key={k} href={`#/t/${t.id}/${k}`} role="tab" aria-selected={k === current} className={k === current ? 'on' : ''}>{label}</a>)}
       </div>

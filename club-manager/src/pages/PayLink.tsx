@@ -29,7 +29,7 @@ export function PayLinkPage({ k }: { k: string }) {
       <section className="card barhero">
         <div className="stack" style={{ gap: 4 }}>
           <p className="muted">{s.due < 0 ? 'Ton avance' : 'Ton ardoise'}</p>
-          <p className="barsum">{b.money(Math.abs(s.due))}</p>
+          <p className={`barsum ${b.dueClass(s.due)}`}>{b.signedDue(s.due)}</p>
           {s.pending > 0 && <p className="muted">dont {b.money(s.pending)} en attente de validation</p>}
           {!d.credit && <p className="muted"><span className="tag live">Ardoise fermée</span> Paie tes consos tout de suite, au comptoir.</p>}
         </div>

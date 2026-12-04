@@ -17,7 +17,7 @@ export function BarReminder() {
   return (
     <Modal title="Petit rappel de la buvette" small onClose={() => void close()}>
       <div className="stack">
-        <p>Ton ardoise est de <b>{b.money(s.open)}</b>{s.since && `, dont une partie depuis le ${new Date(s.since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}.</p>
+        <p>Ton ardoise est de <b className="debt">{b.signedDue(s.open)}</b>{s.since && `, dont une partie depuis le ${new Date(s.since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}.</p>
         {d.settings.payInfo && <p className="muted">{d.settings.payInfo}</p>}
         <div className="row end">
           <button className="btn" onClick={() => void close()}>Plus tard</button>
