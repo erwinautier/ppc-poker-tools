@@ -200,6 +200,11 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
 @media (max-width: 520px) { .mergecols { grid-template-columns: minmax(0, 1fr); } }
 .rebal { display: flex; gap: 12px; align-items: flex-start; }
 .rebal .icon { color: var(--gold); margin-top: 2px; }
+.moveplan { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--gold); background: var(--gold-bg); border-radius: 12px; }
+.moveplan small { color: var(--text-muted); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.moveplan .who { font-size: 1.15rem; }
+.moveplan .route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.moveplan .route .icon { color: var(--gold); }
 .tag.inplay { background: var(--live-bg); border-color: var(--live); color: var(--live); margin-left: 6px; }
 
 /* ── Listes de joueurs ─────────────────────────────────────────────────── */

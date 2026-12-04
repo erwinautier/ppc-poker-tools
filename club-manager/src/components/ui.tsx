@@ -34,6 +34,7 @@ const PATHS = {
   down: 'M12 5v14M6 13l6 6 6-6',
   dice: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01',
   back: 'M15 5l-7 7 7 7',
+  arrow: 'M4 12h16M14 6l6 6-6 6',
   download: 'M12 3v12M8 11l4 4 4-4M4 20h16',
   swap: 'M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
 } as const;

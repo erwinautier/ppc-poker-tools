@@ -417,7 +417,10 @@ garde les outils mais n'entre plus dans l'espace du club.
    Dès qu'une table est à fermer, que la table finale peut se former ou que deux tables
    ont deux joueurs d'écart, une fenêtre le propose d'office à l'équipe (« Plus tard »
    la referme jusqu'à la prochaine élimination, un bandeau la rappelle) ; après coup,
-   elle dit qui va où, à annoncer à la salle.
+   elle dit qui va où, à annoncer à la salle. Pour deux tables déséquilibrées, le joueur
+   qui change de table et sa place sont déjà tirés au sort (le même tirage sur tous les
+   écrans de l'équipe) ; **Modifier** permet d'en choisir un autre, souvent celui qui
+   doit payer la prochaine grosse blinde.
 5. Quand il ne reste qu'un joueur : **Valider le classement**. Les points du
    championnat se calculent seuls.
 

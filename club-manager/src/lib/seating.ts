@@ -107,10 +107,38 @@ export function breakTable(entries: Entry[], no: number, l: Layout, rnd: () => n
   return moves;
 }
 
+/**
+ * Tirage reproductible à partir d'un texte : tant que les tables ne bougent pas,
+ * chaque écran de l'équipe propose le même joueur (mulberry32 sur un hachage FNV-1a).
+ */
+export function seeded(seed: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return () => {
+    h = (h + 0x6D2B79F5) | 0;
+    let x = Math.imul(h ^ (h >>> 15), 1 | h);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Rééquilibrage : un joueur de la table « from » tiré au sort, pour une place libre
+ * de la table « to » tirée au sort elle aussi. Null si l'une des tables n'existe plus.
+ */
+export function drawMove(entries: Entry[], move: { from: number; to: number }, l: Layout, rnd: () => number = Math.random): Seat | null {
+  const tables = tablesOf(entries);
+  const from = tables.find(t => t.no === move.from), to = tables.find(t => t.no === move.to);
+  const seats = to ? freeSeats(to, l.size) : [];
+  if (!from || from.players.length === 0 || seats.length === 0) return null;
+  const p = from.players[Math.floor(rnd() * from.players.length)];
+  return { entry_id: p.id, table_no: move.to, seat_no: seats[Math.floor(rnd() * seats.length)] };
+}
+
 export type Advice =
   | { kind: 'final' }
   | { kind: 'break'; table: number }
-  | { kind: 'move'; from: number; to: number; seat: number }
+  | { kind: 'move'; from: number; to: number }
   | { kind: 'unseated'; ids: string[] };
 
 /** Ce qu'il faut faire maintenant pour garder des tables équilibrées. En Sit'N Go, personne ne change de table. */
@@ -121,7 +149,6 @@ export function advise(alive: Entry[], l: Layout): Advice[] {
   if (tables.length === 0) return out;
   if (unseated.length > 0) out.push({ kind: 'unseated', ids: unseated.map(e => e.id) });
   if (l.sng) return out;
-  const size = l.size;
   const needed = tablesNeeded(l, alive.length);
   if (tables.length > 1 && needed === 1) return [...out, { kind: 'final' }];
   if (tables.length > needed) {
@@ -131,7 +158,7 @@ export function advise(alive: Entry[], l: Layout): Advice[] {
   const sorted = [...tables].sort((a, b) => b.players.length - a.players.length);
   const big = sorted[0], small = sorted.at(-1)!;
   if (big.players.length - small.players.length >= 2) {
-    out.push({ kind: 'move', from: big.no, to: small.no, seat: freeSeats(small, size)[0] });
+    out.push({ kind: 'move', from: big.no, to: small.no });
   }
   return out;
 }
