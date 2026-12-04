@@ -153,8 +153,8 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
       <div className="stack">
         <section className="card barhero">
           <div className="stack" style={{ gap: 4 }}>
-            <p className="muted">{s.due > 0 ? 'Ton ardoise' : a ? 'Ton solde' : s.due < 0 ? 'Tu as une avance de' : 'Ton ardoise'}</p>
-            <p className="barsum">{a && s.due < 0 ? '+' : ''}{b.money(Math.abs(s.due))}</p>
+            <p className="muted">{s.due > 0 ? 'Ton ardoise' : a ? 'Ton solde' : s.due < 0 ? 'Ton avance' : 'Ton ardoise'}</p>
+            <p className={`barsum ${b.dueClass(s.due)}`}>{b.signedDue(s.due)}</p>
             {a && s.due < 0 && <p className="muted">d'avance, débitée à chaque conso</p>}
             {s.pending > 0 && <p className="muted">dont {b.money(s.pending)} en attente de validation</p>}
             <Queued n={d.queued} />
@@ -467,7 +467,7 @@ function Follow({ d, team, reload }: { d: BarData; team: NonNullable<BarData['te
                 <span className="acts">
                   {closed.has(s.member_id) && <span className="tag">Ardoise fermée</span>}
                   {b.isLate(s, d.settings, now) && <span className="tag live barlate">En retard</span>}
-                  <b className="tnum barcol">{s.due < 0 ? `+${b.money(-s.due)}` : b.money(s.due)}</b>
+                  <b className={`tnum barcol ${b.dueClass(s.due)}`}>{b.signedDue(s.due)}</b>
                   {s.open > 0 && s.member_id !== meId && <Ask s={s} d={d} busy={busy} remind={remind} />}
                 </span>
               </div>
@@ -525,7 +525,7 @@ function Detail({ s, d, closedBy, override, reload, remind, onRefund, onQr, onCl
         <div className="barstats">
           <div><span>{a ? 'Débité' : 'Consommé'}</span><b>{b.money(s.taken)}</b></div>
           <div><span>Payé</span><b>{b.money(s.paid)}</b></div>
-          <div><span>{s.due < 0 ? 'Avance' : 'Reste dû'}</span><b>{b.money(Math.abs(s.due))}</b></div>
+          <div><span>{s.due < 0 ? 'Avance' : 'Reste dû'}</span><b className={b.dueClass(s.due)}>{b.signedDue(s.due)}</b></div>
         </div>
         <div className="row">
           {d.validate && !own && <button className="btn primary sm" onClick={() => setPaying(true)}>Encaisser</button>}
@@ -689,7 +689,7 @@ function EntryRow({ e }: { e: Entry }) {
       <span className="acts">
         {e.status !== 'ok' && e.status !== 'validated' && <span className={`tag ${e.status === 'pending' ? '' : 'live'}`}>{b.entryStatus(e)}</span>}
         <b className="tnum">{e.amount === 0 ? '' : signed(e.amount)}</b>
-        <span className="muted tnum barcol" title="Solde après l'opération">{e.balance === null ? '' : signed(e.balance)}</span>
+        <span className={`muted tnum barcol ${e.balance === null ? '' : b.dueClass(-e.balance)}`} title="Solde après l'opération">{e.balance === null ? '' : signed(e.balance)}</span>
       </span>
     </div>
   );

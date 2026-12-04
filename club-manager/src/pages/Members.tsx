@@ -5,6 +5,7 @@ import { api, listAccounts, listMembers, useClub, useLoad } from '../lib/club';
 import * as f from '../lib/format';
 import { ROLE_HINT, ROLE_LABEL, clubTeam, isLastAdmin, isPremium, parisDay, seasonEnd, type Account, type JoinRequest, type Member, type Role } from '../lib/types';
 import { Choice, Empty, Field, Icon, Modal, State, Switch, useAction, useConfirm } from '../components/ui';
+import { MergeMember } from '../components/MergeMember';
 
 const roleOptions = (...roles: Role[]) => roles.map(r => ({ value: r, label: ROLE_LABEL[r], hint: ROLE_HINT[r] }));
 const makeAdmin = (name: string) => ({
@@ -37,6 +38,7 @@ export function Members() {
   const [adding, setAdding] = useState(false);
   const [naming, setNaming] = useState(false);
   const [edit, setEdit] = useState<Member | null>(null);
+  const [merging, setMerging] = useState<Member | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [search, setSearch] = useState('');
   const [archived, setArchived] = useState(false);
@@ -128,7 +130,9 @@ export function Members() {
       </div>
       {adding && <AddMembers members={members} reload={q.reload} onClose={() => setAdding(false)} />}
       {naming && <AppointMember members={members} reload={q.reload} onClose={() => setNaming(false)} />}
-      {edit && <EditMember m={edit} members={members} isAdmin={isAdmin} isMe={edit.id === me?.id} onClose={() => setEdit(null)} done={async () => { await q.reload(); if (edit.id === me?.id) await refresh(); }} />}
+      {edit && <EditMember m={edit} members={members} isAdmin={isAdmin} isMe={edit.id === me?.id} onClose={() => setEdit(null)} done={async () => { await q.reload(); if (edit.id === me?.id) await refresh(); }}
+        onMerge={() => { setMerging(edit); setEdit(null); }} />}
+      {merging && <MergeMember m={merging} members={members} accounts={byMember} done={changed} onClose={() => setMerging(null)} />}
       {pending && <ValidateAccount r={pending} members={members} isAdmin={isAdmin} full={!!accounts} reload={changed} onClose={() => setPending(null)} />}
     </>
   );
@@ -242,7 +246,7 @@ function AppointMember({ members, reload, onClose }: { members: Member[]; reload
   );
 }
 
-function EditMember({ m, members, isAdmin, isMe, onClose, done }: { m: Member; members: Member[]; isAdmin: boolean; isMe: boolean; onClose: () => void; done: () => Promise<void> }) {
+function EditMember({ m, members, isAdmin, isMe, onClose, done, onMerge }: { m: Member; members: Member[]; isAdmin: boolean; isMe: boolean; onClose: () => void; done: () => Promise<void>; onMerge: () => void }) {
   const [name, setName] = useState(m.name);
   const [role, setRole] = useState<Role>(m.role);
   const [active, setActive] = useState(m.active);
@@ -277,6 +281,11 @@ function EditMember({ m, members, isAdmin, isMe, onClose, done }: { m: Member; m
             <input type="date" value={until} required onChange={e => setUntil(e.target.value)} style={{ maxWidth: 200 }} />
           </Field>}
         </>}
+        <div className="row">
+          <button type="button" className="btn sm" disabled={busy} onClick={onMerge}>
+            <Icon name="swap" size={15} />Fusionner avec une autre fiche
+          </button>
+        </div>
         {isAdmin && m.user_id && <div><button type="button" className="btn sm" disabled={busy} onClick={async () => {
           if (await confirm({ title: 'Détacher le compte ?', text: 'Son compte repassera à valider : la personne n\'ouvrira plus Le Club, le Range Editor ni le Trainer avant une nouvelle validation. Ses ranges sont conservées.', ok: 'Détacher', danger: true })) {
             if (await run(async () => { await api.update('club_members', m.id, { user_id: null }); await done(); }, 'Compte détaché.')) onClose();

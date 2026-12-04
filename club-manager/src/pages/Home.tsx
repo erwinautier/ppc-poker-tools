@@ -1,5 +1,5 @@
 import { useBar } from '../lib/barContext';
-import { isLate, money, unseen } from '../lib/bar';
+import { isLate, signedDue, unseen } from '../lib/bar';
 import { entriesOf, knockoutsOf, listChampionships, listTournaments, useClub, useLoad } from '../lib/club';
 import { standings } from '../lib/scoring';
 import * as f from '../lib/format';
@@ -48,7 +48,7 @@ export function Home() {
       )}
       {tab && isLate(tab.slate, tab.settings, Date.now()) && (
         <div className="card warn row between">
-          <span>Ton ardoise à la buvette : <b>{money(tab.slate.open)}</b>.</span>
+          <span>Ton ardoise à la buvette : <b className="debt">{signedDue(tab.slate.open)}</b>.</span>
           <a className="btn" href="#/buvette">Voir mon ardoise</a>
         </div>
       )}

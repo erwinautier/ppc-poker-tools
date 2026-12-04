@@ -1,5 +1,8 @@
 @import '../../shared/ppc-da.css';
 
+/* Orange « encore en jeu » (classement provisoire), dans les deux DA. */
+:root { --live: #E8923A; --live-bg: color-mix(in srgb, var(--live) 26%, var(--surface)); }
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scrollbar-gutter: stable; }
 html, body { min-height: 100dvh; background: var(--bg); color: var(--text); font-family: var(--font-text); -webkit-font-smoothing: antialiased; }
@@ -187,6 +190,17 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
 .table.sticky th:nth-child(1), .table.sticky td:nth-child(1) { left: 0; }
 .table.sticky th:nth-child(2), .table.sticky td:nth-child(2) { left: 48px; }
 .table.sticky tr.me td:nth-child(-n+2) { background: var(--accent-bg); }
+.table tr.inplay td, .table.sticky tr.inplay td:nth-child(-n+2) { background: var(--live-bg); }
+.table tr.inplay td:first-child { box-shadow: inset 3px 0 0 var(--live); }
+.table .cellpos.inplay { color: var(--live); font-weight: 700; }
+/* Fusion de deux fiches : les deux, côte à côte. */
+.mergecols { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mergecol { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; min-width: 0; display: grid; gap: 4px; }
+.mergecol > small { color: var(--text-muted); font-size: .74rem; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .mergecols { grid-template-columns: minmax(0, 1fr); } }
+.rebal { display: flex; gap: 12px; align-items: flex-start; }
+.rebal .icon { color: var(--gold); margin-top: 2px; }
+.tag.inplay { background: var(--live-bg); border-color: var(--live); color: var(--live); margin-left: 6px; }
 
 /* ── Listes de joueurs ─────────────────────────────────────────────────── */
 .plist { display: grid; }
@@ -226,6 +240,22 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
 .felt li .seat { width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; font-size: .72rem; color: var(--text-muted); flex: none; }
 .felt li.free > * { color: var(--text-muted); font-weight: 400; }
 .felt li.me > * { background: var(--accent-bg); }
+/* Plan des tables, au tirage des places (avant le lancement). */
+.tablemaps { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); }
+.tablemap { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 6px; }
+.tablemap svg { display: block; width: 100%; height: auto; }
+.tablemap .rail { fill: var(--felt-edge); }
+.tablemap .cloth { fill: var(--felt); stroke: color-mix(in srgb, var(--gold) 45%, transparent); stroke-width: 1.5; }
+.tablemap .rack { fill: color-mix(in srgb, var(--felt-edge) 70%, black); }
+.tablemap .tabletitle { fill: var(--ppc-ivoire); font-size: 19px; letter-spacing: .04em; }
+.tablemap .spot circle { stroke-width: 2; }
+.tablemap .spot.taken circle { fill: var(--ppc-ivoire); stroke: var(--gold); }
+.tablemap .spot.free circle { fill: var(--surface); stroke: var(--border); stroke-dasharray: 4 3; }
+.tablemap .spot.me circle { fill: var(--accent); stroke: var(--ppc-ivoire); }
+.tablemap .num { font-size: 13px; font-weight: 800; fill: var(--ppc-prune); }
+.tablemap .spot.free .num { fill: var(--text-muted); font-weight: 600; }
+.tablemap .who { font-size: 15px; font-weight: 700; fill: var(--text); }
+.tablemap .spot.me .who { fill: var(--accent); }
 
 /* ── Horloge compacte ──────────────────────────────────────────────────── */
 .digits { font-family: var(--font-title); font-weight: var(--title-weight); display: inline-flex; line-height: 1; }
@@ -392,6 +422,9 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
 .barstats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 640px) { .barstats.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .barcol { min-width: 74px; text-align: right; }
+/* Solde de l'ardoise : vert pour une avance, rouge pour une dette. */
+.credit { color: var(--success); }
+.debt { color: var(--danger); }
 .tag.barlate::before { display: none; }
 .barh { font-size: .84rem; color: var(--text-muted); margin-bottom: 4px; }
 .barqr { display: flex; justify-content: space-between; align-items: center; gap: 14px; }

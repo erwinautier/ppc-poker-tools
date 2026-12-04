@@ -6,6 +6,7 @@ import * as f from '../../lib/format';
 import type { Entry } from '../../lib/types';
 import type { TabProps } from '../../pages/Tournament';
 import { Empty, Icon, Modal, useAction, useConfirm } from '../ui';
+import { TableMap } from './TableMap';
 
 export function Tables({ b, reload }: TabProps) {
   const { t, entries, knockouts } = b;
@@ -26,6 +27,9 @@ export function Tables({ b, reload }: TabProps) {
   const mover = moving ? alive.find(e => e.id === moving) : undefined;
   // Sit'N Go : un nouveau tirage après une élimination mélangerait les classements des tables.
   const started = r.out.length > 0;
+  // Le plan des tables n'est montré qu'au tirage, avant le lancement du tournoi.
+  const before = ['draft', 'open', 'closed'].includes(t.status) && tables.length > 0;
+  const titleOf = (no: number) => !layout.sng && tables.length === 1 && alive.length <= layout.final && r.total > layout.final ? 'Table finale' : `Table ${no}`;
 
   const save = (seats: Seat[], ok: string) => run(async () => {
     await api.rpc('club_save_seats', { p_tournament: t.id, p_seats: seats });
@@ -79,6 +83,14 @@ export function Tables({ b, reload }: TabProps) {
           </>}
         </div>
       ))}
+      {before && (
+        <section>
+          <div className="sechead" style={{ flexWrap: 'wrap' }}><h2>Plan des tables</h2><span className="muted">Places dans le sens des aiguilles d'une montre, à partir de la gauche du croupier.</span></div>
+          <div className="tablemaps">
+            {tables.map(table => <TableMap key={table.no} title={titleOf(table.no)} seats={seatsOf(table.players)} players={table.players} meId={me?.id} />)}
+          </div>
+        </section>
+      )}
       <div className="felts">
         {tables.map(table => {
           const seats = seatsOf(table.players);
@@ -91,7 +103,7 @@ export function Tables({ b, reload }: TabProps) {
           return (
             <section className="felt" key={table.no}>
               <header>
-                <b>{!layout.sng && tables.length === 1 && alive.length <= layout.final && r.total > layout.final ? 'Table finale' : `Table ${table.no}`}</b>
+                <b>{titleOf(table.no)}</b>
                 <span className="row" style={{ gap: 4 }}>
                   {won ? <span className="tag open"><Icon name="trophy" size={13} />Terminée</span>
                     : <span className="muted">{layout.sng && field.total > table.players.length ? `${table.players.length} sur ${field.total}` : f.plural(table.players.length, 'joueur')}</span>}

@@ -271,6 +271,24 @@ describe('points et classement', () => {
     expect(rows[0].cells.get('t1')!.players).toBe(3);
     expect(standings({ scoring: { ...scoring, rankGuests: true }, tournaments: [t1], entries: list, knockouts: [] }).length).toBe(3);
   });
+  it('tournoi en cours : l\'éliminé marque sa place, celui encore en jeu ne marque rien', () => {
+    const live = tournament({ id: 't2', status: 'running' });
+    const four = ['a', 'b', 'c', 'd'].map(p => entry(`t2-${p}`, { tournament_id: 't2', member_id: p, name: p }));
+    const rows = standings({ scoring: { ...scoring, participation: 5 }, tournaments: [t1, live], entries: [...res('t1', ['a', 'b', 'c']), ...four], knockouts: [ko('t2-c', ['t2-a'], false, 't2')] });
+    const of = (n: string) => rows.find(r => r.name === n)!;
+    // c sort 4e de la manche en cours : ses points comptent déjà (participation seule ici).
+    expect(of('c').inPlay).toBe(false);
+    expect(of('c').cells.get('t2')).toMatchObject({ inPlay: false, points: 5, position: 4 });
+    expect(of('c').total).toBe(14);
+    // a, b et d sont encore en jeu : aucun point, ni place, pour cette manche.
+    expect(of('a').inPlay).toBe(true);
+    expect(of('a').cells.get('t2')).toMatchObject({ inPlay: true, points: 0 });
+    expect(of('a').total).toBe(15);
+    expect(of('a').kos).toBe(1);
+    expect(of('d')).toMatchObject({ inPlay: true, total: 0, best: 0 });
+    // Pas de « victoire » ni de meilleure place tirée d'une manche pas finie.
+    expect(of('b')).toMatchObject({ best: 2, average: 2 });
+  });
   it('brouillons, tournois à venir et annulés ne rapportent rien', () => {
     for (const status of ['draft', 'open', 'closed', 'cancelled'] as const) {
       expect(standings({ scoring, tournaments: [tournament({ id: 't1', status })], entries: res('t1', ['a']), knockouts: [] })).toEqual([]);
