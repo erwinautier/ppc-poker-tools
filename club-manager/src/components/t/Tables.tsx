@@ -6,6 +6,7 @@ import * as f from '../../lib/format';
 import type { Entry } from '../../lib/types';
 import type { TabProps } from '../../pages/Tournament';
 import { Empty, Icon, Modal, useAction, useConfirm } from '../ui';
+import { MovePlan } from './MovePlan';
 import { TableMap } from './TableMap';
 
 export function Tables({ b, reload }: TabProps) {
@@ -78,8 +79,8 @@ export function Tables({ b, reload }: TabProps) {
             <button className="btn primary sm" disabled={busy} onClick={() => { const m = breakTable(alive, a.table, layout); if (m) void save(m, `Table ${a.table} fermée.`); }}>Fermer et répartir</button>
           </>}
           {a.kind === 'move' && <>
-            <span><b>Tables déséquilibrées</b> : un joueur de la table {a.from} va en table {a.to}, place {a.seat}. En général, celui qui prend la prochaine grosse blinde.</span>
-            <button className="btn primary sm" disabled={busy} onClick={() => setFrom(a)}>Choisir le joueur</button>
+            <span><b>Tables déséquilibrées</b> : un joueur de la table {a.from} va en table {a.to}.</span>
+            <button className="btn primary sm" disabled={busy} onClick={() => setFrom(a)}>Voir le tirage</button>
           </>}
         </div>
       ))}
@@ -130,14 +131,11 @@ export function Tables({ b, reload }: TabProps) {
       </div>
 
       {from && (
-        <Modal title={`Qui quitte la table ${from.from} ?`} onClose={() => setFrom(null)}>
-          <div className="picks">
-            {tables.find(x => x.no === from.from)?.players.map(p => (
-              <button key={p.id} className="pick" disabled={busy} onClick={async () => {
-                if (await save([{ entry_id: p.id, table_no: from.to, seat_no: from.seat }], `${p.name} : table ${from.to}, place ${from.seat}.`)) setFrom(null);
-              }}>{p.name}<small>place {p.seat_no}</small></button>
-            ))}
-          </div>
+        <Modal title="Tables à rééquilibrer" onClose={() => setFrom(null)} wide>
+          <MovePlan tournament={t.id} alive={alive} move={from} layout={layout} busy={busy} onSave={async s => {
+            const name = alive.find(e => e.id === s.entry_id)?.name ?? '';
+            if (await save([s], `${name} : table ${s.table_no}, place ${s.seat_no}.`)) setFrom(null);
+          }} />
         </Modal>
       )}
       {mover && (

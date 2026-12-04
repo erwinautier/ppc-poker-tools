@@ -3,7 +3,7 @@ import { readClock, clockOf, play, pause, goTo, back, nudge, levelNumber, within
 import { generateLevels, niceBlinds, estimateMinutes, PRESETS } from '../src/lib/structure';
 import { autoPercents, beforeKnockout, chipCount, distinctPrizes, durationField, finalRows, outcomes, payouts, prizeFor, prizeGroups, replay } from '../src/lib/engine';
 import { placePoints, points, standings, tournamentCells } from '../src/lib/scoring';
-import { advise, breakTable, draw, layoutOf, placeOne, returnSeat, seatsNow, tablesOf, type Layout } from '../src/lib/seating';
+import { advise, breakTable, draw, drawMove, layoutOf, placeOne, returnSeat, seatsNow, seeded, tablesOf, type Layout } from '../src/lib/seating';
 import { accountName, nameScore, waitingAccounts } from '../src/lib/accounts';
 import { DEFAULT_SCORING, clubTeam, isLastAdmin, withSettings, type Entry, type Knockout, type Level, type Account, type Member, type Settings, type Tournament } from '../src/lib/types';
 
@@ -331,6 +331,29 @@ describe('tables', () => {
     expect(advise(seated(17, 8).filter(e => e.id !== 'p0'), mtt(8))[0]).toMatchObject({ kind: 'break' });
     const nine = seated(9, 8);
     expect(advise(nine.slice(0, 8), mtt(8))[0]).toEqual({ kind: 'final' });
+  });
+  it('rééquilibrage : joueur et place tirés au sort, même tirage pour la même graine', () => {
+    const list = seated(16, 8);
+    const t1 = list.filter(e => e.table_no === 1);
+    const two = list.filter(e => e !== t1[0] && e !== t1[1]);
+    const move = { from: 2, to: 1 };
+    const seen = new Set<string>(), places = new Set<number>();
+    for (let i = 0; i < 200; i++) {
+      const m = drawMove(two, move, mtt(8), seeded(`essai-${i}`))!;
+      const p = two.find(e => e.id === m.entry_id)!;
+      expect(p.table_no).toBe(2);
+      expect(m.table_no).toBe(1);
+      expect([t1[0].seat_no, t1[1].seat_no]).toContain(m.seat_no);
+      seen.add(m.entry_id);
+      places.add(m.seat_no!);
+    }
+    expect(seen.size).toBe(8);
+    expect(places.size).toBe(2);
+    expect(drawMove(two, move, mtt(8), seeded('même'))).toEqual(drawMove(two, move, mtt(8), seeded('même')));
+    expect(drawMove(two, { from: 2, to: 9 }, mtt(8))).toBeNull();
+    expect(drawMove(list, move, mtt(8))).toBeNull();
+    const r = seeded('x');
+    for (let i = 0; i < 1000; i++) { const v = r(); expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(1); }
   });
   it('fermer une table replace tout le monde', () => {
     const list = seated(17, 8).slice(0, 15);

@@ -1,7 +1,8 @@
 /**
  * Rééquilibrage des tables, proposé d'office aux gestionnaires pendant un MTT :
  * dès qu'une table est à fermer, que la table finale peut se former ou que deux
- * tables ont deux joueurs d'écart, une fenêtre s'ouvre sur n'importe quel onglet.
+ * tables ont deux joueurs d'écart, une fenêtre s'ouvre sur n'importe quel onglet
+ * (pour deux tables, avec un joueur déjà tiré au sort : voir MovePlan).
  * « Plus tard » la referme jusqu'à la prochaine élimination ; un bandeau la rappelle.
  */
 import { useState } from 'react';
@@ -12,6 +13,7 @@ import * as f from '../../lib/format';
 import type { Entry } from '../../lib/types';
 import type { TabProps } from '../../pages/Tournament';
 import { Icon, Modal, useAction } from '../ui';
+import { MovePlan } from './MovePlan';
 
 type Todo = Exclude<Advice, { kind: 'unseated' }>;
 interface Done { title: string; final: boolean; moves: { name: string; table: number; seat: number }[] }
@@ -89,40 +91,33 @@ export function Rebalance({ b, reload, tab }: TabProps & { tab: string }) {
   }
 
   const title = todo.kind === 'final' ? 'Table finale' : todo.kind === 'break' ? `Fermer la table ${todo.table}` : 'Tables à rééquilibrer';
+  const toTables = <a className="btn ghost" href={`#/t/${t.id}/tables`} onClick={putOff}>Voir les tables</a>;
   return (
     <Modal title={title} onClose={putOff} wide={todo.kind === 'move'}>
-      <div className="stack">
-        <div className="card warn rebal">
-          <Icon name="swap" />
-          {todo.kind === 'final' && <p>Il reste <b>{f.plural(alive.length, 'joueur')}</b> : une seule table suffit{layout.final !== layout.size ? ` (table finale à ${layout.final})` : ''}. Le tirage au sort donne à chacun sa place.</p>}
-          {todo.kind === 'break' && <p>Il reste <b>{f.plural(alive.length, 'joueur')}</b> : une table de moins suffit. Les {f.plural(players(todo.table).length, 'joueur')} de la table {todo.table} sont répartis au hasard aux places libres des autres tables.</p>}
-          {todo.kind === 'move' && <p>La table {todo.from} a <b>{f.plural(players(todo.from).length, 'joueur')}</b>, la table {todo.to} en a <b>{players(todo.to).length}</b>. Un joueur de la table {todo.from} va en <b>table {todo.to}, place {todo.seat}</b>. En général, celui qui prend la prochaine grosse blinde.</p>}
-        </div>
-        {todo.kind === 'break' && <p className="muted">{players(todo.table).map(p => p.name).join(', ')}.</p>}
-        {todo.kind === 'move' && (
-          <>
-            <p className="muted" style={{ fontWeight: 700 }}>Qui quitte la table {todo.from} ?</p>
-            <div className="picks">
-              {players(todo.from).map(p => (
-                <button key={p.id} className="pick" disabled={busy} onClick={() => void save([{ entry_id: p.id, table_no: todo.to, seat_no: todo.seat }], 'Changement de table')}>
-                  {p.name}<small>place {p.seat_no}</small>
-                </button>
-              ))}
+      {todo.kind === 'move' ? (
+        <MovePlan key={id} tournament={t.id} alive={alive} move={todo} layout={layout} busy={busy}
+          onSave={s => void save([s], 'Changement de table')} onLater={putOff} extra={toTables} />
+      ) : (
+        <div className="stack">
+          <div className="card warn rebal">
+            <Icon name="swap" />
+            {todo.kind === 'final' && <p>Il reste <b>{f.plural(alive.length, 'joueur')}</b> : une seule table suffit{layout.final !== layout.size ? ` (table finale à ${layout.final})` : ''}. Le tirage au sort donne à chacun sa place.</p>}
+            {todo.kind === 'break' && <p>Il reste <b>{f.plural(alive.length, 'joueur')}</b> : une table de moins suffit. Les {f.plural(players(todo.table).length, 'joueur')} de la table {todo.table} sont répartis au hasard aux places libres des autres tables.</p>}
+          </div>
+          {todo.kind === 'break' && <p className="muted">{players(todo.table).map(p => p.name).join(', ')}.</p>}
+          <div className="row between">
+            {toTables}
+            <div className="row">
+              <button className="btn" onClick={putOff}>Plus tard</button>
+              {todo.kind === 'final' && <button className="btn primary" disabled={busy} onClick={() => void save(draw(alive.map(e => e.id), layout), 'Table finale', true)}><Icon name="dice" />Tirer la table finale</button>}
+              {todo.kind === 'break' && <button className="btn primary" disabled={busy} onClick={() => {
+                const moves = breakTable(alive, todo.table, layout);
+                if (moves) void save(moves, `Table ${todo.table} fermée`);
+              }}>Fermer et répartir</button>}
             </div>
-          </>
-        )}
-        <div className="row between">
-          <a className="btn ghost" href={`#/t/${t.id}/tables`} onClick={putOff}>Voir les tables</a>
-          <div className="row">
-            <button className="btn" onClick={putOff}>Plus tard</button>
-            {todo.kind === 'final' && <button className="btn primary" disabled={busy} onClick={() => void save(draw(alive.map(e => e.id), layout), 'Table finale', true)}><Icon name="dice" />Tirer la table finale</button>}
-            {todo.kind === 'break' && <button className="btn primary" disabled={busy} onClick={() => {
-              const moves = breakTable(alive, todo.table, layout);
-              if (moves) void save(moves, `Table ${todo.table} fermée`);
-            }}>Fermer et répartir</button>}
           </div>
         </div>
-      </div>
+      )}
     </Modal>
   );
 }
