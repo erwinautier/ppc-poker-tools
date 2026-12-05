@@ -4,6 +4,7 @@ import { FORMAT_LABEL, type GameFormat, type TournamentStatus } from '../lib/typ
 import * as f from '../lib/format';
 import { Empty, Icon, State } from '../components/ui';
 import { StatusTag } from '../components/cards';
+import { SocialFeed } from '../components/SocialFeed';
 
 /**
  * Un tournoi de l'agenda public (club_agenda, script 016) : la base ne renvoie rien d'autre,
@@ -78,6 +79,9 @@ export function Agenda() {
           ))}
         </div>
       )}
+
+      {/* Les adhérents la trouvent sur l'accueil. */}
+      {!member && <SocialFeed style={{ marginTop: 22 }} />}
     </>
   );
 }

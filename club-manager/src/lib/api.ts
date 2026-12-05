@@ -29,7 +29,8 @@ export type Rpc =
   | 'club_bar_refund' | 'club_bar_writeoff' | 'club_bar_ledger'
   | 'club_bar_set_tarifs' | 'club_bar_paylink_create' | 'club_bar_paylink_revoke' | 'club_bar_paylink_info'
   | 'club_save_join_faq' | 'club_save_legal' | 'club_agenda'
-  | 'club_merge_members' | 'club_guest_names' | 'club_claim_guest';
+  | 'club_merge_members' | 'club_guest_names' | 'club_claim_guest'
+  | 'club_social_feed' | 'club_social_refresh';
 
 export interface Api {
   kind: 'cloud' | 'demo';

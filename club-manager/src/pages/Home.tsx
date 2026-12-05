@@ -5,6 +5,7 @@ import { standings } from '../lib/scoring';
 import * as f from '../lib/format';
 import { Empty, State } from '../components/ui';
 import { LiveTicket, TournamentRow } from '../components/cards';
+import { SocialFeed } from '../components/SocialFeed';
 
 export function Home() {
   const { me, user, account, pending, request, isStaff } = useClub();
@@ -147,6 +148,8 @@ export function Home() {
           </div>
         </>
       )}
+
+      <SocialFeed />
     </div>
   );
 }
