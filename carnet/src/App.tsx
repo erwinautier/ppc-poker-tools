@@ -1,11 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef } from 'react';
 import { mountLock, type Access } from '../../shared/ppc-acces.js';
 import { Icon, UiProvider, useConfirm, type IconName } from './components/ui';
 import { club, isDemo } from './lib/club';
 import type { DemoClub, DemoRole } from './lib/demoClub';
 import { useRoute } from './lib/router';
 import { useAccess } from './lib/session';
-import { logoFile, getDA, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
+import { logoFile } from '../../shared/ppc-da.js';
 import { Account } from './pages/Account';
 import { ClubFeed } from './pages/ClubFeed';
 import { ClubPost } from './pages/ClubPost';
@@ -42,7 +42,6 @@ function Page() {
 
 function Nav() {
   const { parts } = useRoute();
-  const da = useSyncExternalStore(subscribeDA, getDA);
   const s = parts[0] ?? '';
   const access = useAccess();
   const items: { href: string; label: string; icon: IconName; on: boolean }[] = access !== 'member' ? [
@@ -59,14 +58,13 @@ function Nav() {
       <header className="topbar">
         <div className="topbar-in">
           <a className="brand" href="/" title="Retour à PPC Poker Tools">
-            <img src={`${import.meta.env.BASE_URL}${logoFile(da)}`} alt="" />
+            <img src={`${import.meta.env.BASE_URL}${logoFile()}`} alt="" />
             <div><span>Penthièvre Poker Club</span><b>Carnet de mains</b></div>
           </a>
           <span className="spacer" />
           <nav className="nav" aria-label="Navigation principale">
             {items.map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={17} />{i.label}</a>)}
           </nav>
-          <button type="button" className="ppc-da-switch" onClick={toggleDA} title="Changer de direction artistique" aria-label="Changer de direction artistique" />
         </div>
       </header>
       <nav className="bottomnav" aria-label="Navigation principale">

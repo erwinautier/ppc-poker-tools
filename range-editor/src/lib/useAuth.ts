@@ -19,7 +19,7 @@ export function useAuth() {
       supabase.from('profiles').select('*').eq('id', user.id).single(),
       // Fonction absente ou injoignable : on laisse entrer, la base refuse elle-même d'enregistrer.
       supabase.rpc('club_account_status'),
-      // Administrateur du club : lui seul peut changer de DA (shared/ppc-da.js).
+      // Administrateur du club : repère partagé par la suite (shared/ppc-da.js).
       supabase.rpc('club_is_admin'),
     ]);
     if (!admin.error && typeof admin.data === 'boolean') setDAAdmin(admin.data ? user.id : null);

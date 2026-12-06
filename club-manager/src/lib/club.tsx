@@ -103,8 +103,8 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
 
-  // Bascule de DA réservée aux administrateurs : Le Club, seul à connaître les rôles, le dit aux
-  // autres apps. Compte sans fiche ou fiche illisible (hors ligne) : on ne change rien.
+  // Repère « administrateur du club » (bouton « Modifier la page » de Rejoindre) : Le Club, seul
+  // à connaître les rôles, le dit aux autres apps. Compte sans fiche ou fiche illisible (hors ligne) : on ne change rien.
   useEffect(() => {
     if (demo || !state.ready) return;
     if (!state.user) setDAAdmin(null);

@@ -22,7 +22,6 @@ strong { font-weight: 700; }
 .header h1 { font-family: var(--font-title); font-size: 1.25rem; font-weight: var(--title-weight); text-transform: var(--title-case); line-height: 1.1; letter-spacing: .01em; color: var(--ppc-ivoire); }
 .header h1.lesson-title { font-family: var(--font-text); font-size: 1.05rem; font-weight: 800; letter-spacing: 0; text-transform: none; }
 .header .sub { font-size: 0.75rem; color: var(--text-muted); }
-.header .ppc-da-switch { margin-left: auto; }
 .header .grow { flex: 1; min-width: 0; }
 .icon-btn { background: none; border: none; cursor: pointer; padding: 6px; border-radius: var(--radius-sm); color: var(--text); font-size: 1.2rem; line-height: 1; }
 .icon-btn:hover { background: var(--surface2); }

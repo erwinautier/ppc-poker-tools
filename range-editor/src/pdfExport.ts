@@ -10,7 +10,7 @@ function hexToRgb(hex: string): [number, number, number] {
   return [r, g, b];
 }
 
-// Charge le logo de la DA affichée (jeton PNG détouré) en base64, depuis le dossier public
+// Charge le logo du club (jeton PNG détouré) en base64, depuis le dossier public
 async function loadLogoBase64(): Promise<string | null> {
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}${logoFile()}`);

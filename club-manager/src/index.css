@@ -1,6 +1,6 @@
 @import '../../shared/ppc-da.css';
 
-/* Orange « encore en jeu » (classement provisoire), dans les deux DA. */
+/* Orange « encore en jeu » (classement provisoire), dans la charte du club. */
 :root { --live: #E8923A; --live-bg: color-mix(in srgb, var(--live) 26%, var(--surface)); }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

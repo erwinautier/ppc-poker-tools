@@ -1,5 +1,5 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { getDA, logoFile, subscribeDA, toggleDA } from '../../shared/ppc-da.js';
+import { useEffect, useRef } from 'react';
+import { logoFile } from '../../shared/ppc-da.js';
 import { mountLock, rememberAccess, takeReturn, type Access } from '../../shared/ppc-acces.js';
 import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
@@ -153,7 +153,6 @@ function Forbidden({ who = 'gestionnaires' }: { who?: string }) {
 const Badge = ({ n = 0, what = '', tail = 'à valider' }: { n?: number; what?: string; tail?: string }) => n > 0 ? <span className="badge"><span aria-hidden="true">{n}</span><span className="sr-only">, {n} {what}{n > 1 ? 's' : ''} {tail}</span></span> : null;
 
 function TopBar({ section }: { section: string }) {
-  const da = useSyncExternalStore(subscribeDA, getDA);
   const { isStaff, me, user, pending } = useClub();
   const { data: d } = useBar();
   const showBar = !!d && !!me;
@@ -180,14 +179,13 @@ function TopBar({ section }: { section: string }) {
       <header className="topbar">
         <div className="topbar-in">
           <a className="brand" href="/" title="Retour à PPC Poker Tools">
-            <img src={`${import.meta.env.BASE_URL}${logoFile(da)}`} alt="" />
+            <img src={`${import.meta.env.BASE_URL}${logoFile()}`} alt="" />
             <div><span>Penthièvre Poker Club</span><b>Le Club</b></div>
           </a>
           <span className="spacer" />
           <nav className="nav" aria-label="Navigation principale">
             {items.map(i => <a key={i.href} href={i.href} className={i.on ? 'on' : ''} aria-current={i.on ? 'page' : undefined}><Icon name={i.icon} size={17} />{i.label}<Badge n={i.count} what={i.what} tail={i.tail} /></a>)}
           </nav>
-          <button type="button" className="ppc-da-switch" onClick={toggleDA} title="Changer de direction artistique" aria-label="Changer de direction artistique" />
         </div>
       </header>
       <nav className="bottomnav" aria-label="Navigation principale">

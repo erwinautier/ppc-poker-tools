@@ -20,7 +20,7 @@ function cellBackground(assignment: HandAssignment, palette: PaletteColor[], isP
     .filter(Boolean) as { hex: string; freq: number }[];
 
   // Fond de base : légèrement plus clair pour les paires (diagonale)
-  const baseBg = isPair ? '#44204c' : '#33103a'; // fond des cases sans action (DA du club)
+  const baseBg = isPair ? 'var(--grid-pair)' : 'var(--surface2)'; // fond des cases sans action (charte du club, shared/ppc-da.css)
 
   if (entries.length === 0) return baseBg;
 

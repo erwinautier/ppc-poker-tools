@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { haReturn } from './lib/bar'
-import '../../shared/ppc-da.js' // DA du club : choix mémorisé, logo, icône d'onglet
+import '../../shared/ppc-da.js' // repère administrateur du club (voir le module)
 
 import { gate } from '../../shared/ppc-acces.js'
 import { isDemo } from './lib/club'

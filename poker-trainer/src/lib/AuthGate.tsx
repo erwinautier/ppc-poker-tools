@@ -1,13 +1,12 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { getDA, logoFile, subscribeDA } from '../../../shared/ppc-da.js';
+import { useState, type ReactNode } from 'react';
+import { logoFile } from '../../../shared/ppc-da.js';
 import { useAuth } from './useAuth';
 
 type Mode = 'login' | 'signup' | 'reset';
 
-/** Jeton du club dans la DA affichée (suit la bascule de DA). */
+/** Jeton du club (bleu nuit et or). */
 function useLogoSrc() {
-  const da = useSyncExternalStore(subscribeDA, getDA);
-  return `${import.meta.env.BASE_URL}${logoFile(da)}`;
+  return `${import.meta.env.BASE_URL}${logoFile()}`;
 }
 
 function AuthForm({ onSuccess }: { onSuccess?: () => void }) {

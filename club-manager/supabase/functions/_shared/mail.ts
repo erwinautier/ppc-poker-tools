@@ -40,7 +40,7 @@ const when = (iso: string) => {
 
 function page(title: string, paragraphs: string[], button: { href: string; label: string } | null): string {
   const body = paragraphs.map(p => `<p style="margin:0 0 14px">${p}</p>`).join('');
-  const cta = button ? `<p style="margin:22px 0"><a href="${esc(button.href)}" style="display:inline-block;background:#F2B81A;color:#101D36;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">${esc(button.label)}</a></p>` : '';
+  const cta = button ? `<p style="margin:22px 0"><a href="${esc(button.href)}" style="display:inline-block;background:#C9A85B;color:#0B2238;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">${esc(button.label)}</a></p>` : '';
   return `<!doctype html><html lang="fr"><body style="margin:0;background:#f4f1ea;font-family:Arial,Helvetica,sans-serif;color:#1d2433;line-height:1.5">
 <div style="max-width:560px;margin:0 auto;padding:24px 16px"><div style="background:#ffffff;border-radius:12px;padding:24px">
 <p style="margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#a0761a;font-weight:700">${esc(CLUB)}</p>
