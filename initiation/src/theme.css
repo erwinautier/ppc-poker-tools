@@ -8,7 +8,7 @@
 :root {
   --font: var(--font-text);
 
-  /* Tapis (--felt, --felt-edge) et paires de la grille (--grid-pair) : dans shared/ppc-da.css, propres à chaque DA */
+  /* Tapis (--felt, --felt-edge) et paires de la grille (--grid-pair) : dans shared/ppc-da.css, définis par la charte */
   --card-face:  #fffaf0;
   --card-edge:  #e3d2bb;
   --card-back:  var(--ppc-corail);

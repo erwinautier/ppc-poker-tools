@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { getDA, logoFile, subscribeDA, toggleDA } from '../../../shared/ppc-da.js';
+import { useEffect, useMemo, useState } from 'react';
+import { logoFile } from '../../../shared/ppc-da.js';
 import { PARCOURS, PARCOURS_ORDER, type ParcoursDef, lessonById, lessonLabel, moduleLabel, moduleOf } from '../content';
 import type { Lesson, ParcoursId } from '../content/types';
 import { TERMS, altOf, termsOfLesson } from '../content/lexique';
@@ -16,15 +16,13 @@ const BASE = import.meta.env.BASE_URL;
 const ORDER = PARCOURS_ORDER;
 
 export function Header({ title, sub }: { title: string; sub: string }) {
-  const da = useSyncExternalStore(subscribeDA, getDA);
   return (
     <div className="header">
-      <a href="/" title="Toutes les applications du club"><img src={`${BASE}${logoFile(da)}`} alt="PPC" /></a>
+      <a href="/" title="Toutes les applications du club"><img src={`${BASE}${logoFile()}`} alt="PPC" /></a>
       <div className="grow">
         <h1>{title}</h1>
         <div className="sub">{sub}</div>
       </div>
-      <button type="button" className="ppc-da-switch" onClick={toggleDA} title="Changer de direction artistique" aria-label="Changer de direction artistique" />
     </div>
   );
 }

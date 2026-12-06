@@ -1,35 +1,21 @@
 /*
  * ═══════════════════════════════════════════════════════════════════════════
- *  PPC · Directions artistiques (DA) de la suite Poker Tools
+ *  PPC · Charte graphique de la suite Poker Tools : « Bleu nuit & or »
  *
- *  Deux DA cohabitent. Les ADMINISTRATEURS du club passent de l'une à l'autre
- *  sans recharger (pastille dans l'en-tête de chaque app, sélecteur sur
- *  l'accueil) et leur choix est mémorisé ; tous les autres voient la DA par
- *  défaut. ?da=… dans l'adresse montre une DA sur la page ouverte, pour un
- *  aperçu. Voir ppc-da.js.
+ *  Bleu nuit, ivoire, or doux, bleu acier ; Montserrat partout, titres en
+ *  capitales grasses. C'est la seule charte du club : l'ancienne DA
+ *  « Vice City » (prune, corail, turquoise, Bungee) a été retirée.
  *
- *    « nuit »  Bleu nuit & or — bleu nuit, ivoire, or doux, bleu acier ;
- *              Montserrat partout, titres en capitales grasses. DA du club.
- *    « vice »  Vice City — prune, ivoire, or, corail, turquoise ;
- *              Bungee (titres) + Montserrat (texte). DA historique.
- *
- *  DA PAR DÉFAUT (tout le monde, sauf un administrateur qui a choisi l'autre) :
- *  celle dont le bloc commence par « :root, ». Pour en changer, déplacer
- *  « :root, » vers l'autre bloc, puis mettre la même DA en tête de DA_LIST
- *  (ppc-da.js) et en secours dans le script d'en-tête de hub/index.html : ces
- *  deux-là ne servent que tant que cette feuille n'est pas chargée.
- *
- *  Règle : tout ce qui change d'une DA à l'autre est une variable définie dans
- *  les blocs ci-dessous. Les apps n'utilisent que ces variables, jamais de
- *  sélecteur [data-da] (seul l'accueil, hub/index.html, s'en sert).
+ *  Règle : les couleurs et polices du club sont des variables définies
+ *  ci-dessous. Les apps n'utilisent que ces variables.
  *
  *  Les cinq couleurs « --ppc-* » gardent leurs noms d'origine, mais ce sont des
- *  RÔLES, remplis par chaque DA :
- *    --ppc-prune      encre sombre de la marque (texte sur fond clair)
+ *  RÔLES :
+ *    --ppc-prune      encre sombre de la marque (bleu nuit)
  *    --ppc-ivoire     clair de la marque
  *    --ppc-or         couleur principale (boutons, chiffres forts)
- *    --ppc-corail     accent chaud (catégories, médaille de bronze, KO)
- *    --ppc-turquoise  accent froid (catégories)
+ *    --ppc-corail     accent chaud (cuivre : catégories, médaille de bronze, KO)
+ *    --ppc-turquoise  accent froid (bleu acier : catégories)
  *
  *  Les couleurs des ranges (palettes d'actions définies par les joueurs)
  *  et les couleurs de jeu (actions, positions, enseignes) ne passent PAS
@@ -37,59 +23,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-/* ── DA « Vice City » ───────────────────────────────── DA historique ───── */
-:root[data-da="vice"] {
-  --ppc-da: vice;
-
-  --ppc-prune:     #26082D;
-  --ppc-ivoire:    #FFF2DC;
-  --ppc-or:        #F2B81A;
-  --ppc-corail:    #FF4D70;
-  --ppc-turquoise: #0FC6CC;
-
-  --font-title:   'Bungee', 'Montserrat', system-ui, sans-serif;
-  --title-weight: 400;          /* Bungee n'existe qu'en une graisse */
-  --title-case:   none;         /* Bungee est déjà tout en capitales */
-
-  /* Interface sombre, dérivée de la prune */
-  --bg:         #1c0521;
-  --surface:    #2a0a31;
-  --surface2:   #38123f;
-  --border:     #512a5a;
-  --text-muted: #c4a8b9;
-
-  --accent:       var(--ppc-turquoise);   /* sélection, focus, onglet actif, liens */
-  --accent-hover: #4fd9de;
-  --success:      var(--ppc-turquoise);
-  --danger:       var(--ppc-corail);
-
-  --signature:    var(--ppc-corail);      /* filet d'en-tête, surtitres, bordure de table */
-  --title-pop:    var(--ppc-corail);      /* ombre portée des grands titres */
-  --selection-bg: var(--ppc-corail);
-  --selection-fg: var(--ppc-ivoire);
-
-  /* Frise des cinq couleurs, comme en pied de page du dossier */
-  --stripe-h: 6px;
-  --stripe: linear-gradient(90deg,
-    var(--ppc-prune) 0 20%, var(--ppc-ivoire) 20% 40%, var(--ppc-or) 40% 60%,
-    var(--ppc-corail) 60% 80%, var(--ppc-turquoise) 80% 100%);
-
-  /* Tapis et grilles de mains */
-  --felt:      #0d6d6f;
-  --felt-edge: #3d1546;
-  --grid-pair: #44204c;
-
-  /* Remplissage des barres de progression (horloge du Club) */
-  --progress-fill: linear-gradient(90deg, var(--ppc-ivoire) 0 25%, var(--ppc-or) 25% 50%, var(--ppc-corail) 50% 75%, var(--ppc-turquoise) 75% 100%);
-
-  /* Aperçu de l'AUTRE DA, sur la pastille de bascule */
-  --da-next: linear-gradient(135deg, #0B2238 0 50%, #C9A85B 50% 100%);
-}
-
-/* ── DA « Bleu nuit & or » ─────────────── DA par défaut (nouvelle DA du club) ── */
-:root, :root[data-da="nuit"] {
-  --ppc-da: nuit;
-
+/* ── Charte « Bleu nuit & or » ─────────────────────────────────────────────── */
+:root {
   --ppc-prune:     #0B2238;   /* Bleu nuit  — élégance, profondeur */
   --ppc-ivoire:    #F7ECDD;   /* Ivoire     — lisibilité, convivialité */
   --ppc-or:        #C9A85B;   /* Or doux    — prestige, équilibre */
@@ -126,11 +61,9 @@
   --grid-pair: #213E5B;
 
   --progress-fill: linear-gradient(90deg, #8C7442, var(--ppc-or) 60%, #E8D29A);
-
-  --da-next: linear-gradient(135deg, #26082D 0 34%, #FF4D70 34% 67%, #0FC6CC 67% 100%);
 }
 
-/* ── Commun aux deux DA : tout se déduit des variables ci-dessus ──────────── */
+/* ── Rôles dérivés : tout se déduit des variables ci-dessus ─────────────── */
 :root {
   --font-text: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -159,7 +92,7 @@
   color-scheme: dark;
 }
 
-/* Police de titre de la DA, graisse et casse comprises (titres posés en style en ligne, SVG) */
+/* Police de titre du club, graisse et casse comprises (titres posés en style en ligne, SVG) */
 .ppc-title {
   font-family: var(--font-title);
   font-weight: var(--title-weight);
@@ -171,25 +104,6 @@
   height: var(--stripe-h);
   background: var(--stripe);
 }
-
-/* Pastille de bascule de DA (en-tête des apps) : montre les couleurs de l'autre DA.
-   Cachée sauf pour un administrateur (ppc-da.js pose alors data-da-admin sur <html>). */
-.ppc-da-switch {
-  display: none;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  background: var(--da-next);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3);
-  cursor: pointer;
-  transition: transform .15s, border-color .15s;
-}
-:root[data-da-admin] .ppc-da-switch { display: inline-block; }
-.ppc-da-switch:hover { border-color: var(--accent); transform: rotate(-25deg) scale(1.08); }
-.ppc-da-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 button, input, select, textarea { font-family: inherit; }
 :where(input, progress) { accent-color: var(--accent); }

@@ -12,7 +12,10 @@
   <meta property="og:site_name" content="Penthièvre Poker Club" />
   <meta property="og:title" content="Rejoindre le Penthièvre Poker Club" />
   <meta property="og:description" content="Un jeu de stratégie qui se partage autour d’une table. Apprenez les bases en ligne, puis venez nous rencontrer." />
-  <meta property="og:image" content="https://ppc-poker-tools.vercel.app/logo-ppc-nuit.png" />
+  <meta property="og:image" content="https://www.penthievre-poker-club.fr/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Logo du Penthièvre Poker Club : jeton bleu nuit et or" />
   <!-- Page publique À PART de l'accueil (dossier rejoindre/). On y arrive par le bouton
        « Rejoindre le club » de l'accueil, le lien discret de l'Initiation ou des liens externes
        (QR codes, réseaux, presse). Les questions fréquentes se modifient dans Le Club.
@@ -21,25 +24,8 @@
   <link rel="apple-touch-icon" href="/logo-ppc-nuit.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/shared/ppc-da.css" />
-  <script>
-    /* DA affichée, posée sur <html> avant l'affichage : mêmes règles que l'accueil (hub/index.html). */
-    (function () {
-      var r = document.documentElement, d = null, admin = false;
-      try {
-        var s = localStorage, id = s.getItem('ppc-da-admin'), session = s.getItem('ppc-auth');
-        admin = !!id && !!session && session.indexOf(id) >= 0;
-        d = new URLSearchParams(location.search).get('da');
-        if (d !== 'vice' && d !== 'nuit') d = admin ? s.getItem('ppc-da') : null;
-      } catch (e) {}
-      if (d !== 'vice' && d !== 'nuit') {
-        r.removeAttribute('data-da');
-        d = getComputedStyle(r).getPropertyValue('--ppc-da').trim() || 'nuit';
-      }
-      r.setAttribute('data-da', d);
-    })();
-  </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -53,9 +39,9 @@
       font-family: var(--font-text);
       -webkit-font-smoothing: antialiased;
     }
-
-    :root[data-da="vice"] .only-nuit,
-    :root[data-da="nuit"] .only-vice { display: none !important; }
+    body {
+      background: radial-gradient(120% 60% at 50% 0%, #12304D 0%, var(--bg) 70%) var(--bg);
+    }
 
     a { color: var(--accent); }
     [hidden] { display: none !important; }
@@ -99,7 +85,6 @@
       text-align: center;
       max-width: 560px;
     }
-    .logo { width: 120px; height: 120px; display: block; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45)); }
     .logo-embleme { width: 200px; height: auto; display: block; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.5)); }
     .club {
       font-size: 0.78rem;
@@ -112,10 +97,10 @@
       font-family: var(--font-title);
       font-weight: var(--title-weight);
       text-transform: var(--title-case);
-      font-size: 2.1rem;
+      font-size: 2.3rem;
+      letter-spacing: 0.02em;
       line-height: 1.05;
       color: var(--ppc-ivoire);
-      text-shadow: 3px 3px 0 var(--title-pop);
     }
     .lead {
       margin-top: 14px;
@@ -189,8 +174,8 @@
     .note { font-size: 0.8rem; color: var(--muted); line-height: 1.6; margin-top: 12px; }
 
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--surface2), var(--surface));
+      border: 1px solid color-mix(in srgb, var(--ppc-or) 22%, var(--border));
       border-radius: 14px;
     }
 
@@ -334,16 +319,6 @@
     }
     .signature { width: 88px; height: auto; display: block; opacity: 0.9; }
 
-    /* ── Retouches propres à la DA « Bleu nuit & or » (comme l'accueil) ────── */
-    :root[data-da="nuit"] body {
-      background: radial-gradient(120% 60% at 50% 0%, #12304D 0%, var(--bg) 70%) var(--bg);
-    }
-    :root[data-da="nuit"] .title { font-size: 2.3rem; letter-spacing: 0.02em; }
-    :root[data-da="nuit"] .card {
-      border-color: color-mix(in srgb, var(--ppc-or) 22%, var(--border));
-      background: linear-gradient(180deg, var(--surface2), var(--surface));
-    }
-
     @media (max-width: 600px) {
       .points { grid-template-columns: 1fr; }
       .point { display: grid; grid-template-columns: 40px 1fr; gap: 0 14px; }
@@ -351,8 +326,7 @@
     }
     @media (max-width: 480px) {
       .page { padding-top: 28px; }
-      .title, :root[data-da="nuit"] .title { font-size: 1.75rem; }
-      .logo { width: 100px; height: 100px; }
+      .title { font-size: 1.75rem; }
       .logo-embleme { width: 168px; }
       .lead { font-size: 0.94rem; }
       .actions .btn { flex: 1 1 100%; justify-content: center; }
@@ -369,8 +343,7 @@
     <a class="admin-edit" id="admin-edit" href="/club/#/rejoindre" hidden>Modifier la page</a>
 
     <header class="header">
-      <img src="/logo-ppc.png" alt="Penthièvre Poker Club" class="logo only-vice" />
-      <picture class="only-nuit">
+      <picture>
         <source srcset="/logo-ppc-nuit-embleme.png" media="(prefers-reduced-motion: reduce)" />
         <img src="/logo-ppc-nuit-embleme.webp" alt="Penthièvre Poker Club" class="logo-embleme" width="464" height="440" />
       </picture>
@@ -471,7 +444,7 @@
     </section>
 
     <footer class="footer">
-      <img src="/logo-ppc-nuit-lunettes.png" alt="" class="signature only-nuit" loading="lazy" />
+      <img src="/logo-ppc-nuit-lunettes.png" alt="" class="signature" loading="lazy" />
       <p>Penthièvre Poker Club</p>
       <p><a href="/mentions-legales" style="color: inherit; font-size: 0.85em;">Mentions légales</a></p>
     </footer>
@@ -646,7 +619,7 @@
     }
 
     /* ── « Modifier la page », pour les administrateurs ──────────────────────
-     * Même repère que l'accueil : ppc-da-admin, posé par les apps quand un administrateur
+     * Repère ppc-da-admin (shared/ppc-da.js), posé par les apps quand un administrateur
      * se connecte. Simple confort d'affichage : seule la base décide qui enregistre.
      */
     try {

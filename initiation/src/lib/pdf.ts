@@ -8,39 +8,21 @@ import { type Term, altOf } from '../content/lexique';
 import { labelForId } from '../content/labels';
 import { type Niveau, ROPTA_VERSION, type Serie } from '../content/reglement';
 import { cards as parseCards, rankLabel } from './cards';
-import { type DA, getDA, logoFile } from '../../../shared/ppc-da.js';
+import { logoFile } from '../../../shared/ppc-da.js';
 
-// Couleurs de la DA du club, adaptées à l'impression sur blanc : celles de la DA
-// affichée au moment de l'export (voir shared/ppc-da.css).
+// Couleurs de la charte du club (Bleu nuit & or, voir shared/ppc-da.css), adaptées à
+// l'impression sur blanc.
 type RGB = [number, number, number];
-interface PrintPalette {
-  ink: RGB; muted: RGB; gold: RGB; line: RGB; soft: RGB;
-  accent: RGB;     // accent assombri : lisible en petit texte
-  or: RGB;         // liserés (encadrés, attestation)
-  ivoire: RGB;     // fond des encadrés et en-têtes de tableau
-  mark: RGB;       // repère devant les intertitres
-  frise: RGB[];    // bandeau de pied de page
-}
-const PRINT: Record<DA, PrintPalette> = {
-  vice: {
-    ink: [38, 8, 45], muted: [125, 90, 116], gold: [196, 140, 0], line: [236, 220, 196], soft: [255, 249, 238],
-    accent: [216, 40, 82], or: [242, 184, 26], ivoire: [255, 242, 220], mark: [255, 77, 112],
-    frise: [[38, 8, 45], [255, 242, 220], [242, 184, 26], [255, 77, 112], [15, 198, 204]],
-  },
-  nuit: {
-    ink: [11, 34, 56], muted: [86, 104, 124], gold: [161, 128, 56], line: [228, 220, 205], soft: [251, 247, 240],
-    accent: [146, 113, 44], or: [201, 168, 91], ivoire: [247, 236, 221], mark: [201, 168, 91],
-    frise: [[201, 168, 91]],
-  },
-};
-let PRUNE: RGB, INK: RGB, MUTED: RGB, ACCENT: RGB, GOLD: RGB, LINE: RGB, SOFT: RGB, OR: RGB, IVOIRE: RGB, MARK: RGB, FRISE: RGB[];
-/** Prend les couleurs de la DA affichée ; à appeler au début de chaque export. */
-function choosePalette() {
-  const p = PRINT[getDA()];
-  PRUNE = INK = p.ink; MUTED = p.muted; ACCENT = p.accent; GOLD = p.gold;
-  LINE = p.line; SOFT = p.soft; OR = p.or; IVOIRE = p.ivoire; MARK = p.mark; FRISE = p.frise;
-}
-choosePalette();
+const INK: RGB = [11, 34, 56];            // bleu nuit
+const PRUNE = INK;                         // nom du rôle dans shared/ppc-da.css
+const MUTED: RGB = [86, 104, 124];
+const GOLD: RGB = [161, 128, 56];
+const LINE: RGB = [228, 220, 205];
+const SOFT: RGB = [251, 247, 240];
+const ACCENT: RGB = [146, 113, 44];       // or assombri : lisible en petit texte
+const OR: RGB = [201, 168, 91];           // liserés (encadrés, attestation)
+const IVOIRE: RGB = [247, 236, 221];      // fond des encadrés et en-têtes de tableau
+const MARK: RGB = [201, 168, 91];         // repère devant les intertitres
 const SUIT_RGB: Record<string, [number, number, number]> = { s: [26, 31, 46], h: [220, 38, 38], d: [37, 99, 235], c: [21, 128, 61] };
 
 const W = 210, H = 297, M = 16, CW = W - 2 * M;
@@ -56,7 +38,7 @@ export function latin(s: string): string {
 }
 
 const logoCache = new Map<string, string | null>();
-/** Jeton du club dans la DA affichée, en data URL. */
+/** Jeton du club, en data URL. */
 async function logo(): Promise<string | null> {
   const file = logoFile();
   if (logoCache.has(file)) return logoCache.get(file)!;
@@ -222,9 +204,9 @@ async function header(wr: Writer, kicker: string, title: string, subtitle: strin
   wr.y += 5;
 }
 
-/** La frise du club : les cinq couleurs (Vice City) ou un filet d'or (Bleu nuit & or). */
+/** La frise du club : un filet d'or. */
 function stripe(doc: jsPDF, x: number, y: number, w: number, h: number) {
-  FRISE.forEach((c, i) => { doc.setFillColor(...c); doc.rect(x + (i * w) / FRISE.length, y, w / FRISE.length, h, 'F'); });
+  doc.setFillColor(...OR); doc.rect(x, y, w, h, 'F');
 }
 
 type PdfParcours = 'initiation' | 'exploration' | 'reglement';
@@ -277,7 +259,6 @@ function slug(s: string) {
 }
 
 export async function downloadFiche(lesson: Lesson, moduleTitle: string, terms: Term[]) {
-  choosePalette();
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const wr = new Writer(doc);
   await writeFiche(wr, lesson, moduleTitle, terms);
@@ -288,7 +269,6 @@ export async function downloadFiche(lesson: Lesson, moduleTitle: string, terms: 
 }
 
 export async function downloadAllFiches(items: { lesson: Lesson; moduleTitle: string; terms: Term[] }[], parcours: 'initiation' | 'exploration' = 'initiation') {
-  choosePalette();
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const wr = new Writer(doc);
   for (let i = 0; i < items.length; i++) {
@@ -303,7 +283,6 @@ export async function downloadAllFiches(items: { lesson: Lesson; moduleTitle: st
 
 /** Les règles à retenir d'un niveau du parcours « Connaître le règlement », série par série. */
 export async function downloadMemoReglement(niveau: Niveau, series: Serie[]) {
-  choosePalette();
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const wr = new Writer(doc);
   await header(wr, `MÉMO DU RÈGLEMENT · NIVEAU ${niveau.id}`, niveau.title, `${niveau.sub}. D’après le ${ROPTA_VERSION}.`);
@@ -339,7 +318,6 @@ const ATTESTATION: Record<PdfParcours, { title: string; sub: string; done: strin
 
 export async function downloadAttestation(name: string, avg: number, parcours: PdfParcours = 'initiation') {
   const a = ATTESTATION[parcours];
-  choosePalette();
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
   const w = 297, h = 210;
   doc.setFillColor(...SOFT); doc.rect(0, 0, w, h, 'F');

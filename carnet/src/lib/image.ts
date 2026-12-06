@@ -1,6 +1,6 @@
 /**
- * Image de la main (PNG, 1080 px de large) pour l'envoyer dans une discussion : couleurs de la DA
- * affichée, cartes du héros, board et déroulé. S'arrête à la décision si la suite est cachée.
+ * Image de la main (PNG, 1080 px de large) pour l'envoyer dans une discussion : couleurs de la charte
+ * du club, cartes du héros, board et déroulé. S'arrête à la décision si la suite est cachée.
  */
 import { SUIT_SYMBOL, rankLabel, rankOf, suitOf, type Card } from './cards';
 import { BOARD_AT, STREETS, positions, potOf } from './engine';
