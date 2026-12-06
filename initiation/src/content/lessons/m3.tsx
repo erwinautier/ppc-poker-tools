@@ -208,11 +208,15 @@ function whoActsItem(id: string): SeatItem {
     if (folded.length >= n - 1) folded = folded.slice(0, n - 2);
   }
   const ans = firstToAct(n, b, street, folded);
-  const streetLbl = street === 'pre' ? 'avant le flop' : pick(['au flop', 'à la turn', 'à la river']);
+  // le tableau affiché doit correspondre au tour annoncé : 3 cartes au flop, 4 à la turn, 5 à la river
+  const post = street === 'post'
+    ? pick([{ lbl: 'au flop', nb: 3 }, { lbl: 'à la turn', nb: 4 }, { lbl: 'à la river', nb: 5 }])
+    : undefined;
+  const streetLbl = post ? post.lbl : 'avant le flop';
   return {
     kind: 'seats', id,
     prompt: `Table à ${n} joueurs. Qui parle en premier ${streetLbl} ?`,
-    table: { n, labels: NAMES.slice(0, n), button: b, showBlinds: true, folded, board: street === 'post' ? cards('Ks 9d 4c') : undefined },
+    table: { n, labels: NAMES.slice(0, n), button: b, showBlinds: true, folded, board: post ? cards('Ks 9d 4c 7h 2s').slice(0, post.nb) : undefined },
     tokens: ['Parle'],
     solution: [ans],
     feedback: n === 2
