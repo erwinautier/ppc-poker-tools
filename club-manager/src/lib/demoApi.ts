@@ -3,6 +3,7 @@
  * ouverts (organisateur et écran géant, par exemple) restent synchronisés.
  */
 import { keyOf as pk, type Api, type AuthUser, type Query, type TableName } from './api';
+import { demoFeed } from './social';
 import type { BarApi } from './bar';
 import { createDemoBar, slateOf } from './demoBar';
 import { DEMO_USERS, seedDemo, type DemoDb } from './demoData';
@@ -514,6 +515,12 @@ export function createDemoApi(): DemoApi {
           db.club_members = db.club_members.filter(x => x.id !== D.id);
           return done(out);
         }
+        case 'club_social_feed':
+          // Comme club_social_feed (018) : des publications inventées, l'état pour l'équipe.
+          return demoFeed(Date.now(), staff()) as T;
+        case 'club_social_refresh':
+          if (me()?.role !== 'admin') throw new Error('Réservé aux administrateurs.');
+          return undefined as T;
         case 'club_guest_names': {
           if (!staff()) return null as T;
           const groups = new Map<string, { name: string; entries: number; last: string }>();

@@ -369,6 +369,81 @@ plus lointaine. Une fusion est définitive.
 
 Si tu relances un jour `001_club.sql`, relance celui-ci ensuite.
 
+## 2 septdecies. Publications Facebook et Instagram
+
+La section **Sur nos réseaux** montre les dernières publications de la page Facebook et du
+compte Instagram du club : sur l'accueil pour les adhérents, en bas de l'Agenda pour les
+visiteurs. La fonction serveur `club-social` lit Meta toutes les heures, copie les photos
+dans le stockage Supabase (dossier public `club-social`) et note les publications dans la
+base. Le navigateur des visiteurs ne contacte jamais Meta : aucun traceur, aucun bandeau
+de consentement à ajouter. Tant que rien n'est relié, la section reste invisible (l'équipe
+voit un message à la place).
+
+Il faut une **Page** Facebook (pas un profil personnel) et un compte Instagram
+**professionnel** (Créateur ou Entreprise, réglage gratuit dans l'application Instagram).
+Le plus simple : relier le compte Instagram à la Page (paramètres de la Page, comptes
+liés) ; un seul jeton sert alors aux deux, et il n'expire pas.
+
+1. **La base.** Dans l'éditeur SQL, exécute `supabase/018_club_social.sql`. Le bilan doit
+   afficher `reveil = true`, `lecture_horaire = true` et `stockage = true` (sinon, active
+   `pg_net` ou `pg_cron` dans **Database > Extensions** et relance le script).
+2. **La fonction serveur**, depuis le dossier `club-manager` :
+
+   ```bash
+   npx supabase@2.58.5 functions deploy club-social --project-ref kbkxzvsgusakjgmnbbmx --use-api --no-verify-jwt
+   ```
+
+   Appelée de l'extérieur, elle ne fait rien de plus qu'une lecture, au plus une fois
+   toutes les 10 minutes.
+3. **Les clés Meta** (avec le compte Facebook d'un administrateur de la Page ; les
+   intitulés de Meta changent parfois un peu) :
+   - Sur developers.facebook.com : **Mes apps > Créer une app** (type Entreprise), par
+     exemple « PPC Le Club ». Elle reste en **mode développement** : c'est suffisant pour
+     lire les comptes du club, sans examen de Meta.
+   - **Outils > Explorateur de l'API Graph** : choisis l'app, puis génère un jeton
+     d'utilisateur avec les autorisations `pages_show_list`, `pages_read_engagement` et
+     `instagram_basic` (plus `business_management` si la Page est dans un portefeuille
+     Business). Accepte l'accès à la Page et au compte Instagram.
+   - **Outils > Débogueur de token d'accès** : colle ce jeton, puis **Étendre le token
+     d'accès** (jeton de 60 jours).
+   - De retour dans l'Explorateur avec ce jeton long, demande
+     `me/accounts?fields=id,name,access_token,instagram_business_account`. La ligne de la
+     Page donne `FACEBOOK_PAGE_ID` (id), `FACEBOOK_PAGE_TOKEN` (access_token) et
+     `INSTAGRAM_ACCOUNT_ID` (instagram_business_account, si le compte est relié). Vérifie
+     dans le Débogueur que ce jeton de Page **n'expire jamais**.
+   - Instagram **sans** Page reliée : dans l'app, ajoute le produit Instagram (API avec
+     la connexion Instagram), ajoute le compte du club comme testeur, puis génère un
+     jeton : c'est `INSTAGRAM_TOKEN`. Il dure 60 jours, mais la fonction le renouvelle
+     toute seule (elle le garde dans la base) ; poser un nouveau jeton dans les secrets
+     reprend la main.
+4. **Les secrets.** Dans un fichier hors du dépôt, par exemple `~/meta.env` :
+
+   ```
+   FACEBOOK_PAGE_ID=…
+   FACEBOOK_PAGE_TOKEN=…
+   INSTAGRAM_ACCOUNT_ID=…
+   ```
+
+   ```bash
+   npx supabase@2.58.5 secrets set --project-ref kbkxzvsgusakjgmnbbmx --env-file ~/meta.env
+   ```
+
+   Puis supprime le fichier. Un seul des deux comptes suffit (Facebook seul : les deux
+   premières lignes).
+5. **Premier passage.** Sur l'accueil de Le Club, connecté en administrateur, section
+   **Sur nos réseaux** : **Mettre à jour maintenant**. Les publications arrivent en
+   quelques secondes.
+
+Ensuite, tout se fait seul : une lecture par heure (à la 17e minute), les 12 dernières
+publications de chaque compte gardées (quatre affichées sur ordinateur, huit à faire
+défiler sur téléphone). Une publication supprimée sur Facebook ou Instagram disparaît
+dans l'heure, avec sa photo. Si Meta refuse la lecture (jeton révoqué, mot de passe
+changé, administrateur retiré de la Page), l'équipe voit l'erreur sur l'accueil, les
+publications déjà là restent : refais l'étape 3, puis l'étape 4. Pour tout arrêter :
+`update public.club_social_settings set enabled = false;` dans l'éditeur SQL.
+
+Si tu relances un jour `001_club.sql`, relance celui-ci ensuite.
+
 ## 3. Autoriser le lien « mot de passe oublié »
 
 Dans **Authentication > URL Configuration > Redirect URLs**, ajoute l'adresse
