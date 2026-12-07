@@ -373,7 +373,8 @@ Si tu relances un jour `001_club.sql`, relance celui-ci ensuite.
 
 La section **Sur nos réseaux** montre les dernières publications de la page Facebook et du
 compte Instagram du club : sur l'accueil pour les adhérents, en bas de l'Agenda pour les
-visiteurs. La fonction serveur `club-social` lit Meta toutes les heures, copie les photos
+visiteurs, et en bas de la page publique « Rejoindre le club » (rejoindre/index.html, qui
+lit la même fonction `club_social_feed`). La fonction serveur `club-social` lit Meta toutes les heures, copie les photos
 dans le stockage Supabase (dossier public `club-social`) et note les publications dans la
 base. Le navigateur des visiteurs ne contacte jamais Meta : aucun traceur, aucun bandeau
 de consentement à ajouter. Tant que rien n'est relié, la section reste invisible (l'équipe
