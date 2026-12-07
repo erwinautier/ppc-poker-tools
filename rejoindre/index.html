@@ -305,6 +305,53 @@
     .app-pocket p { font-size: 0.84rem; line-height: 1.6; color: var(--muted); }
     .app-pocket .btn { grid-column: 1 / -1; justify-content: center; }
 
+    /* Sur nos réseaux : les publications de Le Club. Ordinateur : une rangée de trois ;
+       téléphone : on fait défiler les autres, sans jamais élargir la page. */
+    #reseaux { min-width: 0; }
+    .social { display: grid; gap: 12px; min-width: 0; max-width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (min-width: 700px) { .social > :nth-child(n+4) { display: none; } }
+    @media (max-width: 699px) {
+      .social { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(230px, 74%); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+      .social > * { scroll-snap-align: start; }
+    }
+    .spost { display: flex; flex-direction: column; min-width: 0; overflow: hidden; color: var(--text); text-decoration: none; transition: border-color 0.15s; }
+    .spost:hover { border-color: var(--ppc-or); }
+    .spost:focus-visible { border-radius: 14px; }
+    .sphoto { position: relative; display: block; aspect-ratio: 1; background: var(--surface2); }
+    .sphoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .spill {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgb(0 0 0 / 0.62);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+    .smeta { display: flex; align-items: center; gap: 6px; padding: 10px 12px 0; color: var(--muted); font-size: 0.72rem; font-weight: 600; }
+    .smeta svg { flex: none; color: var(--ppc-or); }
+    .stext {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      overflow: hidden;
+      margin: 4px 12px 12px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    .spost.textonly { background: var(--gold-bg); }
+    .spost.textonly .stext { -webkit-line-clamp: 9; line-clamp: 9; font-size: 0.86rem; }
+    .social-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .btn svg { flex: none; }
+
     /* Pied de page */
     .footer {
       margin-top: 4px;
@@ -441,6 +488,15 @@
         <p>Ajoutez l’appli du club à votre écran d’accueil : l’Initiation, les prochaines dates et, une fois adhérent, vos inscriptions et le championnat. Gratuit, sans passer par un store.</p>
         <a class="btn btn-ghost" href="/installer">📲 Installer l’appli</a>
       </div>
+    </section>
+
+    <!-- Les dernières publications Facebook et Instagram, comme dans Le Club.
+         Visible seulement quand il y en a (voir le script). -->
+    <section class="section" id="reseaux" aria-labelledby="reseaux-titre" hidden>
+      <p class="kicker">Suivez-nous</p>
+      <h2 id="reseaux-titre">Sur nos réseaux</h2>
+      <div class="social" id="social-posts"></div>
+      <div class="social-links" id="social-links"></div>
     </section>
 
     <footer class="footer">
@@ -627,8 +683,143 @@
       if (id && session && session.includes(id)) document.getElementById('admin-edit').hidden = false;
     } catch { /* stockage indisponible */ }
 
+    /* ── Sur nos réseaux ─────────────────────────────────────────────────────
+     * Les dernières publications Facebook et Instagram du club, comme dans Le Club
+     * (club_social_feed, script 018) : lues dans la base, photos copiées dans le stockage
+     * du club, donc aucun appel à Meta depuis cette page, aucun traceur.
+     * Script pas exécuté, section arrêtée ou rien de publié : la section reste cachée.
+     * ?demo montre des publications d'exemple, sans rien lire en ligne.
+     */
+    const NETWORK = { facebook: 'Facebook', instagram: 'Instagram' };
+    const ICONS = {   // mêmes tracés que Le Club (club-manager/src/components/ui.tsx)
+      facebook: 'M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V10H6.5v3.5H9V21h3.5v-7.5H15l.5-3.5h-3V7.2c0-.7.4-1 1-1H15.5V3z',
+      instagram: 'M7.5 3h9A4.5 4.5 0 0 1 21 7.5v9a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 3 16.5v-9A4.5 4.5 0 0 1 7.5 3zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM17.2 6.8h.01',
+      play: 'M7 4l13 8-13 8z',
+      copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    };
+    const https = (u) => typeof u === 'string' && u.startsWith('https://');
+    // Photos : celles du stockage du club ; en démo, les visuels générés ci-dessous.
+    const photoOk = (u) => https(u) || (DEMO && typeof u === 'string' && u.startsWith('data:image/svg+xml'));
+
+    function icon(name, size) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      const attrs = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+        'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
+      for (const [k, v] of Object.entries(attrs)) svg.setAttribute(k, String(v));
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', ICONS[name]);
+      svg.append(path);
+      return svg;
+    }
+
+    async function socialFeed() {
+      if (DEMO) return demoFeed();
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/club_social_feed`, {
+        method: 'POST',
+        headers: { ...HEADERS, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_limit: 8 }),
+      });
+      if (!r.ok) return null;              // script 018 pas encore exécuté
+      return r.json();                     // null quand la section est arrêtée
+    }
+
+    // « aujourd'hui », « hier », « il y a 3 jours », puis la date (comme Le Club).
+    const DAY = 86_400_000;
+    const dayOf = (t) => new Date(t).toLocaleDateString('fr-CA', { timeZone: TZ });
+    function ago(iso, now) {
+      const t = Date.parse(iso);
+      if (Number.isNaN(t)) return '';
+      if (dayOf(t) === dayOf(now)) return 'aujourd’hui';
+      if (dayOf(t) === dayOf(now - DAY)) return 'hier';
+      const days = Math.round((Date.parse(dayOf(now)) - Date.parse(dayOf(t))) / DAY);
+      if (days > 1 && days < 7) return `il y a ${days} jours`;
+      return new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(now - t > 300 * DAY ? { year: 'numeric' } : {}), timeZone: TZ });
+    }
+
+    function postCard(p, now) {
+      const net = NETWORK[p.network];
+      const a = el('a', `card spost${p.image ? '' : ' textonly'}`);
+      a.href = p.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.title = `Voir sur ${net}`;
+      if (p.image) {
+        const photo = el('span', 'sphoto');
+        const img = el('img');
+        Object.assign(img, { src: p.image, alt: '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' });
+        photo.append(img);
+        if (p.kind === 'video' || p.kind === 'album') {
+          const pill = el('span', 'spill');
+          pill.append(icon(p.kind === 'video' ? 'play' : 'copy', 12), p.kind === 'video' ? 'Vidéo' : 'Album');
+          photo.append(pill);
+        }
+        a.append(photo);
+      }
+      const when = ago(p.posted_at, now);
+      const meta = el('span', 'smeta');
+      meta.append(icon(p.network, 14), when ? `${net} · ${when}` : net);
+      a.append(meta);
+      if (p.caption) a.append(el('span', 'stext', p.caption));
+      return a;
+    }
+
+    async function showSocial() {
+      let feed = null;
+      try { feed = await socialFeed(); } catch { return; }   // hors ligne : pas de section
+      const posts = (feed && Array.isArray(feed.posts) ? feed.posts : [])
+        .filter(p => p && NETWORK[p.network] && https(p.url))
+        .map(p => ({ ...p, image: photoOk(p.image) ? p.image : null }));
+      if (!posts.length) return;
+      const now = Date.now();
+      document.getElementById('social-posts').replaceChildren(...posts.map(p => postCard(p, now)));
+      const accounts = (Array.isArray(feed.accounts) ? feed.accounts : []).filter(a => a && NETWORK[a.network] && https(a.url));
+      document.getElementById('social-links').replaceChildren(...accounts.map(acc => {
+        const a = link('', acc.url);
+        a.className = 'btn btn-ghost';
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.append(icon(acc.network, 16), `Suivre sur ${NETWORK[acc.network]}`);
+        return a;
+      }));
+      document.getElementById('reseaux').hidden = false;
+    }
+
+    // Démo : un visuel aux couleurs du club à la place des photos, des publications inventées.
+    function poster(title, sub, suit, hue) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 55% 16%)"/><stop offset="1" stop-color="hsl(${hue + 20} 60% 30%)"/></linearGradient></defs>
+<rect width="600" height="600" fill="url(#g)"/>
+<text x="300" y="290" text-anchor="middle" font-size="230" fill="#C9A85B" opacity=".9" font-family="Georgia, serif">${suit}</text>
+<text x="300" y="420" text-anchor="middle" font-size="44" font-weight="700" fill="#F7ECDD" font-family="Arial, sans-serif">${title}</text>
+<text x="300" y="470" text-anchor="middle" font-size="26" fill="#C9A85B" font-family="Arial, sans-serif">${sub}</text>
+</svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+    function demoFeed() {
+      const at = (days, hour) => { const d = new Date(Date.now() - days * DAY); d.setHours(hour, 30, 0, 0); return d.toISOString(); };
+      return {
+        accounts: [
+          { network: 'facebook', name: 'Club de démonstration', url: 'https://www.facebook.com/' },
+          { network: 'instagram', name: '@club_demo', url: 'https://www.instagram.com/' },
+        ],
+        posts: [
+          { id: 'instagram:d1', network: 'instagram', url: 'https://www.instagram.com/', kind: 'image', posted_at: at(1, 23),
+            caption: 'Belle soirée hier : 24 joueurs pour la manche 4 du championnat. Bravo au vainqueur, et merci à tous ! Prochaine manche jeudi prochain.',
+            image: poster('Manche 4', '24 joueurs', '♠', 222) },
+          { id: 'facebook:d2', network: 'facebook', url: 'https://www.facebook.com/', kind: 'text', posted_at: at(3, 12), image: null,
+            caption: 'Soirée découverte le samedi 12 : on vous apprend les bases du Texas Hold’em, sans argent en jeu. Ouvert à tous, sur inscription. Venez avec un ami !' },
+          { id: 'instagram:d3', network: 'instagram', url: 'https://www.instagram.com/', kind: 'video', posted_at: at(5, 22),
+            caption: 'La table finale de la manche 3, en accéléré.', image: poster('Table finale', 'Manche 3', '♥', 350) },
+          { id: 'facebook:d4', network: 'facebook', url: 'https://www.facebook.com/', kind: 'album', posted_at: at(8, 10),
+            caption: 'Le programme des tournois de décembre est en ligne.', image: poster('Décembre', 'Le programme', '♦', 205) },
+        ],
+      };
+    }
+
     void showEvents();
     void showFaq();
+    void showSocial();
 
     /* ── Contact ─────────────────────────────────────────────────────────── */
     const contacts = [
