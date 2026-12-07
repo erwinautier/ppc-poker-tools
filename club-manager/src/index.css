@@ -203,10 +203,10 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
 /* Le défilement horizontal ne doit jamais élargir la page. */
 .socialsec { min-width: 0; max-width: 100%; }
 .social { display: grid; gap: 12px; min-width: 0; max-width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-/* Ordinateur : une rangée de quatre ; téléphone : on fait défiler les autres. */
+/* Ordinateur : une rangée de quatre ; téléphone : on fait défiler les autres, toutes de la même largeur (avec ou sans texte). */
 @media (min-width: 900px) { .social > :nth-child(n+5) { display: none; } }
 @media (max-width: 899px) {
-  .social { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(210px, 70%); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+  .social { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(250px, 75%); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding-bottom: 8px; }
   .social > * { scroll-snap-align: start; }
 }
 .spost { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; color: var(--text); text-decoration: none; transition: border-color .15s; }
