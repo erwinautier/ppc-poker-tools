@@ -489,3 +489,11 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--text
   .table, .table td, .table th { color: #000; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Les gestes entre adhérents (019) : chaleureux, et à part du reste de la buvette. */
+.card.gift { background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 15%, var(--surface)) 0%, var(--surface) 75%); border-color: color-mix(in srgb, var(--gold) 45%, var(--border)); }
+.card.gift h2, .gifthead { display: flex; align-items: center; gap: 8px; }
+.card.gift h2 .icon, .gifthead .icon, .giftheart { color: var(--gold); }
+.giftnote { margin: 4px 0 0; padding: 8px 12px; border-left: 3px solid var(--gold); background: color-mix(in srgb, var(--gold) 9%, transparent); border-radius: 0 10px 10px 0; font-style: italic; overflow-wrap: anywhere; }
+.giftrow { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.giftrow:first-child { border-top: 0; padding-top: 4px; }

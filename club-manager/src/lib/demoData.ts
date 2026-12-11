@@ -222,5 +222,20 @@ function seedBar(members: Member[], now: number): BarDb {
   for (const [i, extra] of [[5, 2000], [6, 1500]] as const) pay(members[i], extra, 'validated', 2);
   db.refunds = [{ id: 'demo-refund', member_id: members[6].id, amount: 1500, status: 'asked', method: null, asked_at: iso(now - DAY), done_at: null, done_by: null, line_id: null }];
   db.credit = [{ id: 1, member_id: members[9].id, allowed: false, by_member: members[2].id, created_at: iso(now - 5 * DAY) }];
+  // Consos offertes (019) : une demande à l'administrateur (le rôle de départ de la démo), une de
+  // Nolwenn à la trésorerie, et un croque qu'on lui a offert la semaine passée.
+  const drink = (m: Member, item: number, at: number, payer = m) => {
+    const id = `demo-line-${++n}`, i = items[item];
+    db.lines.push({ id, member_id: payer.id, item_id: i.id, label: i.name, price: i.price, guest: false, by_member: m.id, by_kiosk: null, created_at: iso(at), cancelled_at: null });
+    return id;
+  };
+  const offer = (line: string, from: Member, to: Member, at: number, status: 'pending' | 'accepted' = 'pending') =>
+    (db.offers ??= []).push({ id: `demo-offer-${++n}`, line_id: line, from_member: from.id, to_member: to.id, status, created_at: iso(at), seen_at: status === 'pending' ? null : iso(at), decided_at: status === 'pending' ? null : iso(at + 5 * MIN) });
+  offer(drink(members[5], 3, now - 35 * MIN), members[5], members[0], now - 30 * MIN);
+  offer(drink(me, 6, now - 50 * MIN), me, members[2], now - 45 * MIN);
+  offer(drink(me, 6, evening(3) + 30 * MIN, members[1]), me, members[1], evening(3) + 40 * MIN, 'accepted');
+  // Et quelqu'un propose de régler l'ardoise de Nolwenn, avec un petit mot.
+  db.gifts = [{ id: 'demo-gift', from_member: members[7].id, to_member: me.id, anonymous: false, cap: null, note: 'Pour ta belle place en finale jeudi !',
+    status: 'pending', amount: null, from_line: null, to_line: null, created_at: iso(now - 70 * MIN), seen_at: null, decided_at: null }];
   return db;
 }

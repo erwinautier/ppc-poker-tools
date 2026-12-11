@@ -24,6 +24,12 @@ export interface BarLine {
   cancelled_at: string | null;
   /** Gardée sur l'appareil, pas encore envoyée. */
   queued?: boolean;
+  /** Payée tout de suite, en espèces (019 ; absent avant). */
+  paid?: boolean;
+  /** Offerte à cet adhérent : elle est sur l'ardoise de celui qui l'a offerte (019). */
+  for?: string | null;
+  /** Offerte par cet adhérent : elle n'est plus sur l'ardoise de celui qui l'a bue (019). */
+  offered_by?: string | null;
 }
 
 /** « online » : payé par carte sur HelloAsso, jamais déclaré à la main (008_club_bar_online.sql). */
@@ -95,7 +101,85 @@ export interface BarData {
   online: Online | null;
   /** Compte buvette (prépayé, ardoise fermée, remboursement, effacement) ; nul avant le script 010. */
   account: Account | null;
+  /** Se faire offrir une conso ; nul avant le script 019. */
+  offers?: Offers | null;
+  /** Régler l'ardoise de quelqu'un ; nul avant le script 019. */
+  gifts?: Gifts | null;
 }
+
+// ── Se faire offrir une conso (019_club_bar_offer.sql) ───────────────────────
+
+/** « cancelled » : demande annulée, ou conso annulée entre-temps. */
+export type OfferStatus = 'pending' | 'accepted' | 'refused' | 'cancelled' | 'expired';
+/** Une demande : « from » a bu et demande, « to » offre. */
+export interface Offer {
+  id: string;
+  line_id: string;
+  label: string;
+  emoji: string;
+  /** Le prix noté pour celui qui a bu : il ne change pas. */
+  price: number;
+  guest: boolean;
+  taken_at: string;
+  from_id: string; from: string;
+  to_id: string; to: string;
+  status: OfferStatus;
+  created_at: string;
+  decided_at: string | null;
+  /** La fenêtre a été vue par celui qui offre. */
+  seen: boolean;
+  expires_at: string;
+}
+export interface Offers {
+  /** Mes demandes de la semaine, les plus récentes d'abord. */
+  asked: Offer[];
+  /** Ce qu'on me demande d'offrir, en attente. */
+  received: Offer[];
+  /** À qui je peux demander : les adhérents qui ont l'application. */
+  people: { id: string; name: string }[];
+}
+/** Une conso s'offre dans les trois jours ; la demande expire après 48 heures. */
+export const OFFER_DAYS = 3;
+export const OFFER_HOURS = 48;
+/** Peut-on demander à quelqu'un d'offrir cette conso (les mêmes règles que la base) ? */
+export function canOffer(l: BarLine, now: number): boolean {
+  return l.cancelled_at === null && l.item_id !== null && l.price > 0 && !l.paid && !l.queued && !l.for && !l.offered_by
+    && now - Date.parse(l.created_at) < OFFER_DAYS * 86_400_000;
+}
+/** La dernière demande faite pour chaque conso. */
+export function lastOffers(o: Offers | null | undefined): Map<string, Offer> {
+  const m = new Map<string, Offer>();
+  for (const x of o?.asked ?? []) if (!m.has(x.line_id)) m.set(x.line_id, x);
+  return m;
+}
+/** Ce que la fenêtre « on te demande d'offrir » montre : les demandes pas encore vues. */
+export const offersToShow = (d: BarData | null | undefined) => d?.offers?.received.filter(o => !o.seen) ?? [];
+
+// ── Régler l'ardoise de quelqu'un (019) ──────────────────────────────────────
+
+/** Une proposition faite : le montant n'est connu qu'une fois acceptée. */
+export interface GiftAsked {
+  id: string; to_id: string; to: string;
+  /** Discrète : l'autre voit « quelqu'un du club ». */
+  anonymous: boolean;
+  /** Au plus ce montant ; nul : toute l'ardoise. */
+  cap: number | null;
+  note: string;
+  status: OfferStatus;
+  amount: number | null;
+  created_at: string; decided_at: string | null; expires_at: string;
+}
+/** Une proposition reçue. from nul : discrète. amount : ce qui serait réglé maintenant ; due : son ardoise. */
+export interface GiftReceived {
+  id: string; from: string | null; anonymous: boolean; cap: number | null; note: string;
+  amount: number; due: number; status: 'pending'; created_at: string; seen: boolean; expires_at: string;
+}
+export interface Gifts { asked: GiftAsked[]; received: GiftReceived[] }
+export const giftFrom = (g: Pick<GiftReceived, 'from'>) => g.from ?? 'Quelqu\'un du club';
+/** Ce que la fenêtre câline montre : les propositions pas encore vues. */
+export const giftsToShow = (d: BarData | null | undefined) => d?.gifts?.received.filter(g => !g.seen) ?? [];
+/** Plafonds proposés ; nul : toute l'ardoise. */
+export const GIFT_CAPS = [null, 1000, 2000, 5000] as const;
 
 // ── Compte buvette (010_club_bar_account.sql) ────────────────────────────────
 
@@ -243,11 +327,12 @@ export function haReturn(search: string): { id: string | null; kind: 'paid' | 'b
 export const NOT_CONFIRMED = 'HelloAsso n\'a pas confirmé le paiement. Si ta banque l\'a validé malgré tout (validation tardive dans ton appli bancaire), l\'ardoise sera soldée toute seule : vérifie dans quelques minutes avant de repayer.';
 /** Les paiements en ligne que la trésorerie n'a pas encore vus. */
 export const unseen = (d: BarData | null | undefined) => d?.validate ? d.online?.recent?.filter(p => !p.seen).length ?? 0 : 0;
-/** Ce que l'équipe a à traiter : paiements à valider, cartes à voir, remboursements, ardoises à effacer. */
+/** Ce qui attend : consos qu'on me demande d'offrir ; pour l'équipe, paiements à valider, cartes à voir, remboursements, ardoises à effacer. */
 export function todo(d: BarData | null | undefined): number {
   if (!d) return 0;
   const team = d.account?.team;
-  return (d.validate ? (d.team?.pending.length ?? 0) + (team?.refunds.length ?? 0) : 0) + unseen(d) + (d.manage ? team?.writeoffs.length ?? 0 : 0);
+  // Ce qu'on me demande d'offrir, les propositions de régler mon ardoise, puis le travail de l'équipe.
+  return (d.offers?.received.length ?? 0) + (d.gifts?.received.length ?? 0) + (d.validate ? (d.team?.pending.length ?? 0) + (team?.refunds.length ?? 0) : 0) + unseen(d) + (d.manage ? team?.writeoffs.length ?? 0 : 0);
 }
 
 /** Le comptoir : les noms, les produits, les traits de la soirée, et rien d'autre. */
@@ -288,7 +373,8 @@ export function isLate(s: Slate, set: BarSettings, now: number): boolean {
 }
 
 export function canUndo(l: BarLine, now: number): boolean {
-  return l.cancelled_at === null && l.item_id !== null && now - Date.parse(l.created_at) < UNDO_MINUTES * 60_000;
+  // Une conso offerte ne s'annule plus d'ici : ni par celui qui l'a bue, ni par celui qui l'a offerte.
+  return l.cancelled_at === null && l.item_id !== null && !l.for && !l.offered_by && now - Date.parse(l.created_at) < UNDO_MINUTES * 60_000;
 }
 
 export function reminderText(s: Slate, set: BarSettings): string {
@@ -364,6 +450,19 @@ export interface BarApi {
   /** Rend la clé, montrée une seule fois. */
   createKiosk(name: string): Promise<string>;
   revokeKiosk(id: string): Promise<void>;
+  /** Demander à un adhérent d'offrir cette conso (019) : rend l'identifiant de la demande. */
+  offerAsk(lineId: string, to: string): Promise<string>;
+  offerCancel(offerId: string): Promise<void>;
+  /** Accepter (la conso passe sur son ardoise ; paid : payée tout de suite, en espèces) ou refuser. */
+  offerAnswer(offerId: string, ok: boolean, paid?: boolean): Promise<void>;
+  /** La fenêtre « on te demande d'offrir » a été vue : elle ne revient plus d'elle-même. */
+  offerSeen(): Promise<void>;
+  /** Proposer de régler l'ardoise de quelqu'un (019) : rend l'identifiant. */
+  giftAsk(to: string, o?: { cap?: number | null; anonymous?: boolean; note?: string }): Promise<string>;
+  giftCancel(giftId: string): Promise<void>;
+  /** Accepter (rend le montant réglé, passé sur le compte de celui qui paie) ou refuser (0). */
+  giftAnswer(giftId: string, ok: boolean): Promise<number>;
+  giftSeen(): Promise<void>;
   /** Prévient quand il faut relire. */
   watch(cb: () => void): () => void;
 }

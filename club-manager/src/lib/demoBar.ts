@@ -1,5 +1,5 @@
 /** Buvette de la démo : les règles de 003, 008 et 010_club_bar_account.sql, dans le navigateur. */
-import { BLOCKED, STD_EXTRA, balanceOf, canUndo, bySize, coverOf, priceFor, totals, ONLINE_MIN, TOPUP_MAX, UNDO_MINUTES, type Account, type BarApi, type BarItem, type BarLine, type BarPayment, type BarSettings, type Entry, type Kiosk, type Ledger, type PayMethod, type PayStatus, type RawSlate, type RefundMethod } from './bar';
+import { BLOCKED, OFFER_DAYS, OFFER_HOURS, STD_EXTRA, balanceOf, canUndo, bySize, coverOf, priceFor, totals, ONLINE_MIN, TOPUP_MAX, UNDO_MINUTES, type Account, type BarApi, type BarItem, type BarLine, type BarPayment, type BarSettings, type Entry, type Kiosk, type Ledger, type GiftAsked, type GiftReceived, type Gifts, type Offer, type OfferStatus, type Offers, type PayMethod, type PayStatus, type RawSlate, type RefundMethod } from './bar';
 import { isPremium, type Member } from './types';
 
 export interface LineRow {
@@ -26,12 +26,25 @@ export type AccountSettings = Pick<Account, 'prepaid' | 'alcoholCash' | 'writeof
 /** Dans la démo, tout est ouvert pour qu'on le voie ; en vrai, tout part désactivé. */
 export const DEMO_ACCOUNT: Required<AccountSettings> = { prepaid: true, alcoholCash: true, writeoffDays: 45, dualPrice: true, stdExtra: STD_EXTRA, creditStd: true };
 export interface ReminderRow { id: string; member_id: string; amount: number; by_member: string | null; created_at: string; seen_at: string | null }
+/** Une proposition de régler l'ardoise de quelqu'un (019) : « from » paie, « to » reçoit. */
+export interface GiftRow {
+  id: string; from_member: string; to_member: string; anonymous: boolean; cap: number | null; note: string; status: OfferStatus;
+  amount: number | null; from_line: string | null; to_line: string | null; created_at: string; seen_at: string | null; decided_at: string | null;
+}
+/** Une demande d'offrir une conso (019) : « from » a bu, « to » offre. */
+export interface OfferRow {
+  id: string; line_id: string; from_member: string; to_member: string; status: OfferStatus;
+  created_at: string; seen_at: string | null; decided_at: string | null;
+}
 export interface BarDb {
   items: BarItem[]; lines: LineRow[]; payments: PaymentRow[]; reminders: ReminderRow[]; settings: BarSettings; kiosks: Kiosk[];
   /** Paiement en ligne activé (008) ; ouvert par défaut dans la démo. */
   online?: boolean;
   /** Compte buvette (010) : absent d'une démo plus ancienne, d'où les valeurs par défaut. */
   account?: AccountSettings; credit?: CreditRow[]; refunds?: RefundRow[]; writeoffs?: WriteOffRow[]; paylinks?: PayLinkRow[];
+  /** Consos offertes et ardoises réglées (019) : absents d'une démo plus ancienne. */
+  offers?: OfferRow[];
+  gifts?: GiftRow[];
 }
 
 const alive = (l: LineRow) => l.cancelled_at === null;
@@ -91,10 +104,62 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       throw new Error('Quelqu\'un d\'autre doit valider ton propre paiement.');
     }
   };
-  const line = ({ member_id, by_member, by_kiosk, ...l }: LineRow): BarLine => ({ ...l, by: by_kiosk ? 'le comptoir' : by_member === member_id ? null : name(by_member) ?? 'le comptoir' });
+  const offers = () => db().offers ?? [];
+  const giftRows = () => db().gifts ?? [];
+  const giftLine = (lineId: string) => giftRows().some(g => g.from_line === lineId || g.to_line === lineId);
+  const accepted = (lineId: string) => offers().find(o => o.line_id === lineId && o.status === 'accepted');
+  // viewer : la fiche dont on montre la liste (une conso offerte apparaît chez les deux).
+  const line = ({ member_id, by_member, by_kiosk, ...l }: LineRow, viewer?: string): BarLine => {
+    const o = accepted(l.id);
+    return {
+      // Un règlement d'ardoise : son libellé dit qui (ou reste discret).
+      ...l, by: giftLine(l.id) ? null : by_kiosk ? 'le comptoir' : by_member === member_id || (o && by_member === o.from_member) ? null : name(by_member) ?? 'le comptoir',
+      paid: db().payments.some(p => p.line_id === l.id),
+      for: viewer === member_id && o ? name(o.from_member) : null,
+      offered_by: viewer !== undefined && viewer !== member_id ? name(member_id) : null,
+    };
+  };
   const payment = ({ declared_by: _, ...p }: PaymentRow): BarPayment => ({ ...p, name: name(p.member_id) ?? '', decided_by: name(p.decided_by) });
   const recent = <T extends { created_at: string }>(list: T[], n: number) => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, n);
-  const linesOf = (id: string) => recent(db().lines.filter(l => l.member_id === id), 60).map(line);
+  const linesOf = (id: string) => recent(db().lines.filter(l => l.member_id === id || accepted(l.id)?.from_member === id), 60).map(l => line(l, id));
+  // L'état réel d'une demande : sans réponse sous 48 heures, expirée ; conso annulée, caduque.
+  const stateOf = (o: OfferRow): OfferStatus => {
+    if (o.status !== 'pending') return o.status;
+    if (Date.parse(o.created_at) < now() - OFFER_HOURS * 3_600_000) return 'expired';
+    const l = db().lines.find(x => x.id === o.line_id);
+    return l && alive(l) && l.member_id === o.from_member ? 'pending' : 'cancelled';
+  };
+  const offerOf = (o: OfferRow): Offer => {
+    const l = db().lines.find(x => x.id === o.line_id)!;
+    return {
+      id: o.id, line_id: o.line_id, label: l.label, emoji: db().items.find(i => i.id === l.item_id)?.emoji ?? '', price: l.price, guest: l.guest,
+      taken_at: l.created_at, from_id: o.from_member, from: name(o.from_member) ?? '', to_id: o.to_member, to: name(o.to_member) ?? '',
+      status: stateOf(o), created_at: o.created_at, decided_at: o.decided_at, seen: o.seen_at !== null,
+      expires_at: expires(o.created_at),
+    };
+  };
+  // ── Régler l'ardoise de quelqu'un ──
+  const owed = (id: string) => { const s = slateFor(id); return s.taken - s.paid - s.pending; };
+  const giftState = (g: GiftRow): OfferStatus => g.status === 'pending' && Date.parse(g.created_at) < now() - OFFER_HOURS * 3_600_000 ? 'expired' : g.status;
+  const giftAmount = (g: GiftRow) => Math.max(0, Math.min(owed(g.to_member), g.cap ?? 100_000, creditOk(g.from_member) ? 100_000 : Math.max(0, coverOf(slateFor(g.from_member)))));
+  const expires = (iso: string) => new Date(Date.parse(iso) + OFFER_HOURS * 3_600_000).toISOString();
+  const giftsFor = (me: Member): Gifts => ({
+    asked: recent(giftRows().filter(g => g.from_member === me.id && Date.parse(g.created_at) > now() - 30 * 86_400_000), 30).map((g): GiftAsked => ({
+      id: g.id, to_id: g.to_member, to: name(g.to_member) ?? '', anonymous: g.anonymous, cap: g.cap, note: g.note, status: giftState(g), amount: g.amount,
+      created_at: g.created_at, decided_at: g.decided_at, expires_at: expires(g.created_at),
+    })),
+    received: giftRows().filter(g => g.to_member === me.id && giftState(g) === 'pending' && giftAmount(g) > 0)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((g): GiftReceived => ({
+        id: g.id, from: g.anonymous ? null : name(g.from_member), anonymous: g.anonymous, cap: g.cap, note: g.note, amount: giftAmount(g), due: owed(me.id),
+        status: 'pending', created_at: g.created_at, seen: g.seen_at !== null, expires_at: expires(g.created_at),
+      })),
+  });
+  const offersFor = (me: Member): Offers => ({
+    asked: recent(offers().filter(o => o.from_member === me.id && Date.parse(o.created_at) > now() - 7 * 86_400_000), 50).map(offerOf),
+    received: offers().filter(o => o.to_member === me.id && stateOf(o) === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at)).map(offerOf),
+    people: members().filter(m => m.active && m.user_id && m.id !== me.id).map(m => ({ id: m.id, name: m.name })).sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+  });
   const paymentsOf = (id: string) => recent(db().payments.filter(p => p.member_id === id), 30).map(payment);
   const items = () => structuredClone(db().items).map(i => ({ ...i, alcohol: !!i.alcohol })).sort((a, b) => a.sort - b.sort);
   const onlineOn = () => db().online ?? true;
@@ -187,7 +252,7 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
         items: items(), settings: db().settings, manage, validate: validator(me), queued: 0,
         online: { on: onlineOn(), recent: manage ? onlineRecent() : null },
         account: account(me, manage),
-        slate: totals(slateOf(db(), me)), lines: linesOf(me.id), payments: paymentsOf(me.id),
+        slate: totals(slateOf(db(), me)), lines: linesOf(me.id), payments: paymentsOf(me.id), offers: offersFor(me), gifts: giftsFor(me),
         team: manage ? { slates: slates(db(), members()).map(totals).sort(bySize), pending: recent(db().payments.filter(p => p.status === 'pending'), 200).map(payment) } : null,
       });
     },
@@ -234,6 +299,7 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
       if (!l || (kiosk && !l.by_kiosk)) throw new Error('Introuvable : recharge la page.');
       if (!kiosk && !own && !manager(me)) throw new Error('Tu ne peux annuler que tes propres consommations.');
       if (refunds().some(r => r.line_id === l.id)) throw new Error('Un remboursement ne s\'annule pas : ajoute une correction si besoin.');
+      if (giftLine(l.id)) throw new Error('Un règlement d\'ardoise ne s\'annule pas : ajoute une correction si besoin.');
       if (l.item_id === null) notMine(l.member_id, needValidator());
       // Sur sa propre ardoise et au comptoir, dix minutes, y compris pour l'équipe.
       else if ((kiosk || own) && !canUndo(line(l), now())) throw new Error(`Passé ${UNDO_MINUTES} minutes, demande à quelqu'un d'autre de l'équipe.`);
@@ -473,6 +539,125 @@ export function createDemoBar({ db, members, actor, now, uid, saved, watch }: De
         corrections: sum(db().lines.filter(l => l.item_id === null && alive(l) && inPeriod(l.created_at) && plain(l)), l => l.price),
       };
       return structuredClone(result);
+    },
+    async offerAsk(lineId, to) {
+      const me = needMe(), l = db().lines.find(x => x.id === lineId);
+      if (!l || l.member_id !== me.id) throw new Error('Introuvable : recharge la page.');
+      if (!alive(l)) throw new Error('Cette conso est annulée.');
+      if (l.item_id === null || l.price <= 0) throw new Error('Seule une conso payante peut être offerte.');
+      if (accepted(l.id)) throw new Error('Cette conso a déjà été offerte.');
+      if (db().payments.some(p => p.line_id === l.id)) throw new Error('Payée tout de suite : elle ne peut plus être offerte.');
+      if (Date.parse(l.created_at) < now() - OFFER_DAYS * 86_400_000) throw new Error(`Passé ${OFFER_DAYS} jours, une conso ne peut plus être offerte.`);
+      // Une demande à la fois ; une demande restée sans réponse laisse la place.
+      const open = offers().find(o => o.line_id === l.id && o.status === 'pending');
+      if (open) {
+        if (stateOf(open) === 'pending') throw new Error(`Déjà demandé à ${name(open.to_member)} : annule d'abord cette demande.`);
+        open.status = 'expired';
+      }
+      if (to === me.id) throw new Error('Choisis quelqu\'un d\'autre que toi.');
+      const t = members().find(m => m.id === to);
+      if (!t || !t.active) throw new Error('Cet adhérent n\'existe plus.');
+      if (!t.user_id) throw new Error(`${t.name} n'a pas l'application : il ne pourrait pas répondre.`);
+      const id = uid();
+      (db().offers ??= []).push({ id, line_id: l.id, from_member: me.id, to_member: t.id, status: 'pending', created_at: iso(), seen_at: null, decided_at: null });
+      saved();
+      return id;
+    },
+    async offerCancel(offerId) {
+      const me = needMe(), o = offers().find(x => x.id === offerId && x.from_member === me.id && x.status === 'pending');
+      if (!o) throw new Error('Cette demande a déjà reçu une réponse : recharge la page.');
+      Object.assign(o, { status: 'cancelled', decided_at: iso() });
+      saved();
+    },
+    async offerAnswer(offerId, ok, paid = false) {
+      const me = needMe(), o = offers().find(x => x.id === offerId && x.to_member === me.id);
+      if (!o) throw new Error('Introuvable : recharge la page.');
+      const from = name(o.from_member) ?? '';
+      const state = stateOf(o);
+      if (state === 'expired') throw new Error(`Demande expirée (plus de ${OFFER_HOURS} heures) : la conso reste à ${from}.`);
+      if (state === 'cancelled') throw new Error(`${from} a annulé sa demande.`);
+      if (state !== 'pending') throw new Error('Tu as déjà répondu à cette demande.');
+      if (!ok) {
+        Object.assign(o, { status: 'refused', decided_at: iso(), seen_at: o.seen_at ?? iso() });
+        saved();
+        return;
+      }
+      const l = find(db().lines, o.line_id);
+      if (db().payments.some(p => p.line_id === l.id)) throw new Error('Cette conso a déjà été payée.');
+      // Les règles de l'ardoise de celui qui offre, comme s'il prenait la conso lui-même.
+      if (!paid && coverOf(slateOf(db(), me)) < l.price) {
+        if (!creditOk(me.id)) throw new Error(BLOCKED.closed);
+        if (db().items.find(i => i.id === l.item_id)?.alcohol && acct().alcoholCash) throw new Error(BLOCKED.alcohol);
+      }
+      l.member_id = me.id;
+      Object.assign(o, { status: 'accepted', decided_at: iso(), seen_at: o.seen_at ?? iso() });
+      if (paid) db().payments.push({ id: uid(), member_id: me.id, amount: l.price, method: 'cash', status: 'pending', declared_by: me.id, decided_by: null, created_at: iso(), decided_at: null, line_id: l.id, by_kiosk: null });
+      saved();
+    },
+    async offerSeen() {
+      const me = needMe(), mine = offers().filter(o => o.to_member === me.id && o.status === 'pending' && o.seen_at === null);
+      if (mine.length === 0) return;
+      for (const o of mine) o.seen_at = iso();
+      saved();
+    },
+    async giftAsk(to, { cap = null, anonymous = false, note = '' } = {}) {
+      const me = needMe();
+      if (to === me.id) throw new Error('Choisis quelqu\'un d\'autre que toi : ton ardoise, tu la règles depuis ton solde.');
+      const t = members().find(m => m.id === to);
+      if (!t || !t.active) throw new Error('Cet adhérent n\'existe plus.');
+      if (!t.user_id) throw new Error(`${t.name} n'a pas l'application : il ne pourrait pas accepter.`);
+      if (cap !== null && (!Number.isInteger(cap) || cap < 100 || cap > 100_000)) throw new Error('Plafond : de 1 € à 1 000 €.');
+      if (!creditOk(me.id) && coverOf(slateFor(me.id)) <= 0) throw new Error('Ton ardoise est fermée : recharge ton compte pour régler celle de quelqu\'un d\'autre.');
+      if (owed(t.id) <= 0) throw new Error(`${t.name} n'a rien à régler en ce moment.`);
+      const open = giftRows().find(g => g.from_member === me.id && g.to_member === t.id && g.status === 'pending');
+      if (open) {
+        if (giftState(open) === 'pending') throw new Error(`Tu as déjà fait une proposition à ${t.name} : attends sa réponse, ou retire-la.`);
+        open.status = 'expired';
+      }
+      const id = uid();
+      (db().gifts ??= []).push({ id, from_member: me.id, to_member: t.id, anonymous, cap, note: note.trim().replace(/\s+/g, ' ').slice(0, 140), status: 'pending',
+        amount: null, from_line: null, to_line: null, created_at: iso(), seen_at: null, decided_at: null });
+      saved();
+      return id;
+    },
+    async giftCancel(giftId) {
+      const me = needMe(), g = giftRows().find(x => x.id === giftId && x.from_member === me.id && x.status === 'pending');
+      if (!g) throw new Error('Cette proposition a déjà reçu une réponse : recharge la page.');
+      Object.assign(g, { status: 'cancelled', decided_at: iso() });
+      saved();
+    },
+    async giftAnswer(giftId, ok) {
+      const me = needMe(), g = giftRows().find(x => x.id === giftId && x.to_member === me.id);
+      if (!g) throw new Error('Introuvable : recharge la page.');
+      const f = members().find(m => m.id === g.from_member);
+      const from = g.anonymous ? 'Quelqu\'un du club' : f?.name ?? '';
+      const state = giftState(g);
+      if (state === 'expired') throw new Error(`Proposition expirée (plus de ${OFFER_HOURS} heures).`);
+      if (state === 'cancelled') throw new Error(`${from} a retiré sa proposition.`);
+      if (state !== 'pending') throw new Error('Tu as déjà répondu à cette proposition.');
+      if (!ok) {
+        Object.assign(g, { status: 'refused', decided_at: iso(), seen_at: g.seen_at ?? iso() });
+        saved();
+        return 0;
+      }
+      if (!f?.active) throw new Error('Cette proposition ne peut plus aboutir.');
+      const v = giftAmount(g);
+      if (v <= 0) throw new Error(owed(me.id) <= 0 ? 'Ton ardoise est déjà réglée : rien à accepter.' : 'Cette proposition ne peut plus aboutir.');
+      const at = iso(), to_line = uid(), from_line = uid();
+      const of = /^[aeiouyhàâäéèêëîïôöùûü]/i.test(me.name) ? 'd\'' : 'de ';
+      db().lines.push(
+        { id: to_line, member_id: me.id, item_id: null, label: `Ardoise réglée par ${g.anonymous ? 'quelqu\'un du club' : f.name}`, price: -v, guest: false, by_member: f.id, by_kiosk: null, created_at: at, cancelled_at: null },
+        { id: from_line, member_id: f.id, item_id: null, label: `Ardoise ${of}${me.name} réglée`, price: v, guest: false, by_member: f.id, by_kiosk: null, created_at: at, cancelled_at: null },
+      );
+      Object.assign(g, { status: 'accepted', amount: v, to_line, from_line, decided_at: at, seen_at: g.seen_at ?? at });
+      saved();
+      return v;
+    },
+    async giftSeen() {
+      const me = needMe(), mine = giftRows().filter(g => g.to_member === me.id && g.status === 'pending' && g.seen_at === null);
+      if (mine.length === 0) return;
+      for (const g of mine) g.seen_at = iso();
+      saved();
     },
     async kiosks() { needStaff(); return structuredClone(db().kiosks); },
     async createKiosk(n) {

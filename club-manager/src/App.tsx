@@ -5,6 +5,8 @@ import { ClubProvider, api, demo, isDemo, useClub } from './lib/club';
 import { BarProvider, useBar } from './lib/barContext';
 import { NOT_CONFIRMED, haReturn, todo } from './lib/bar';
 import { BarReminder } from './components/BarReminder';
+import { OfferPrompt } from './components/BarOffers';
+import { GiftPrompt } from './components/BarGifts';
 import { BarPage } from './pages/Bar';
 import { BarCounter } from './pages/BarCounter';
 import { PayLinkPage } from './pages/PayLink';
@@ -69,7 +71,9 @@ function Shell() {
       {isDemo && <DemoBar />}
       <TopBar section={a} />
       <main className="main">{club.recovering ? <NewPassword /> : page()}</main>
+      <GiftPrompt />
       <BarReminder />
+      <OfferPrompt />
     </>
   );
 
@@ -166,7 +170,7 @@ function TopBar({ section }: { section: string }) {
     { href: '#/', label: 'Accueil', icon: 'home', on: section === '' },
     { href: '#/tournois', label: 'Tournois', icon: 'calendar', on: section === 'tournois' || section === 't' },
     { href: '#/championnats', label: 'Championnats', short: 'Classement', icon: 'trophy', on: section === 'championnats' || section === 'c' },
-    ...(showBar ? [{ href: '#/buvette', label: 'Buvette', icon: 'cup' as const, on: section === 'buvette', count: barCount, what: 'paiement', tail: 'à traiter' }] : []),
+    ...(showBar ? [{ href: '#/buvette', label: 'Buvette', icon: 'cup' as const, on: section === 'buvette', count: barCount, what: 'demande', tail: 'à traiter' }] : []),
     ...(isStaff ? [
       // Sept entrées ne tiennent pas sur un téléphone : les structures passent par la page Tournois.
       { href: '#/structures', label: 'Structures', short: 'Blindes', icon: 'layers' as const, on: section === 'structures', desktop: showBar },

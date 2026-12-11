@@ -7,7 +7,8 @@ import { Modal } from './ui';
 
 export function BarReminder() {
   const { data: d, reload } = useBar();
-  if (!d || d.slate.reminder?.seen_at !== null || d.slate.open <= 0) return null;
+  // Quelqu'un propose de régler l'ardoise : sa fenêtre passe d'abord.
+  if (!d || d.slate.reminder?.seen_at !== null || d.slate.open <= 0 || b.giftsToShow(d).length > 0) return null;
   const s = d.slate;
   const close = async (to?: string) => {
     if (to) go(to);
