@@ -9,6 +9,8 @@ import { key } from '../lib/accounts';
 import * as f from '../lib/format';
 import { messageOf } from '../lib/api';
 import { Choice, Empty, Field, Icon, Modal, NumberInput, Qr, State, Switch, useAction, useConfirm, useToast } from '../components/ui';
+import { AskOffer, OfferPicker, Received } from '../components/BarOffers';
+import { GiftCard, GiftsReceived } from '../components/BarGifts';
 
 const when = (iso: string) => `${f.shortDate(iso)} à ${f.time(iso)}`;
 /** « de Bruno », « d'Alan » : l'élision devant une voyelle. */
@@ -88,6 +90,10 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
   const [paidNow, setPaidNow] = useState(false);
   const [topup, setTopup] = useState(false);
   const [ask, setAsk] = useState<BarItem | null>(null);
+  // Se faire offrir une conso (019) : la prochaine (offerTo), ou une conso déjà notée (offering).
+  const [offerTo, setOfferTo] = useState<{ id: string; name: string } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [offering, setOffering] = useState<BarLine | null>(null);
   const take = useTake(reload);
   const toast = useToast();
   const confirm = useConfirm();
@@ -98,9 +104,32 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
   const pick = (i: BarItem, paid = paidNow) => {
     // Pas d'ardoise possible pour celle-ci : on demande comment elle est payée.
     if (!paid && b.blocked(s, a, i)) { setAsk(i); return; }
-    void take(s.member_id, i, guest, undefined, paid);
-    setGuest(false); setPaidNow(false);
+    if (offerTo && !paid) void takeOffered(i, offerTo, guest);
+    else void take(s.member_id, i, guest, undefined, paid);
+    setGuest(false); setPaidNow(false); setOfferTo(null);
   };
+  // Notée sur son ardoise, puis demandée à celui qui invite : elle y reste tant qu'il n'a pas accepté.
+  const takeOffered = async (i: BarItem, to: { id: string; name: string }, forGuest: boolean) => {
+    let id: string;
+    try {
+      const r = await bar.take(s.member_id, i, forGuest, false);
+      id = r.id;
+      if (r.queued) { await reload(); toast(`${i.name} notée. Pas de réseau : demande à ${to.name} depuis Mes consos quand il reviendra.`); return; }
+    } catch (e) { toast(messageOf(e), 'error'); return; }
+    try {
+      await bar.offerAsk(id, to.id);
+      toast(`${i.name}, ${b.money(i.price)} : demandée à ${to.name}. Elle reste sur ton ardoise tant qu'il n'a pas accepté.`, 'ok', {
+        label: 'Annuler la conso',
+        run: () => void bar.undo(id).then(reload).catch(e => toast(messageOf(e), 'error')),
+      });
+    } catch (e) {
+      toast(`${i.name} notée sur ton ardoise, mais la demande n'est pas partie : ${messageOf(e)}`, 'error');
+    }
+    await reload();
+  };
+  const offerOn = !!d.offers;
+  const asked = b.lastOffers(d.offers);
+  const received = d.offers?.received ?? [];
   const askRefund = async () => {
     if (!await confirm({ title: 'Te faire rembourser ?', text: `La trésorerie te rend ton avance de ${b.money(advance)}, en espèces ou par virement. Ton solde revient à zéro.`, ok: 'Demander le remboursement' })) return;
     void run(async () => { await bar.refundAsk(); await reload(); }, 'Demande envoyée à la trésorerie.');
@@ -151,6 +180,19 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
   return (
     <div className="two">
       <div className="stack">
+        {(d.gifts?.received.length ?? 0) > 0 && (
+          <section className="card gift">
+            <h2><Icon name="heart" />Un petit geste pour toi</h2>
+            <GiftsReceived list={d.gifts!.received} reload={reload} />
+          </section>
+        )}
+        {received.length > 0 && (
+          <section className="card note">
+            <h2>{received.length > 1 ? `${received.length} consos à offrir` : 'Une conso à offrir'}</h2>
+            <p className="muted" style={{ marginBottom: 6 }}>Si tu acceptes, elle passe sur ton ardoise. Sans réponse sous {b.OFFER_HOURS} heures, elle reste à celui qui l'a prise.</p>
+            <Received list={received} reload={reload} />
+          </section>
+        )}
         <section className="card barhero">
           <div className="stack" style={{ gap: 4 }}>
             <p className="muted">{s.due > 0 ? 'Ton ardoise' : a ? 'Ton solde' : s.due < 0 ? 'Ton avance' : 'Ton ardoise'}</p>
@@ -179,13 +221,15 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
             <h2>Je prends</h2>
             {items.length > 0 && (
               <div className="row" style={{ gap: 6 }}>
-                {a && <button className={`toggle ${paidNow ? 'on' : ''}`} aria-pressed={paidNow} onClick={() => setPaidNow(!paidNow)}>Payé en espèces</button>}
+                {a && <button className={`toggle ${paidNow ? 'on' : ''}`} aria-pressed={paidNow} onClick={() => { setPaidNow(!paidNow); setOfferTo(null); }}>Payé en espèces</button>}
                 <button className={`toggle ${guest ? 'on' : ''}`} aria-pressed={guest} onClick={() => setGuest(!guest)}>Pour un invité</button>
+                {offerOn && <button className={`toggle ${offerTo ? 'on' : ''}`} aria-pressed={!!offerTo} onClick={() => { if (offerTo) setOfferTo(null); else setChoosing(true); }}>{offerTo ? `Offerte par ${offerTo.name.split(' ')[0]}` : 'Offerte par…'}</button>}
               </div>
             )}
           </div>
           {guest && <p className="muted" style={{ marginBottom: 10 }}>La prochaine conso sera notée pour ton invité, sur ton compte.</p>}
           {paidNow && <p className="muted" style={{ marginBottom: 10 }}>La prochaine conso sera notée payée : mets l'argent dans la caisse, la trésorerie le vérifie au comptage.</p>}
+          {offerTo && <p className="muted" style={{ marginBottom: 10 }}>La prochaine conso sera demandée à {offerTo.name} : elle passe sur son ardoise s'il accepte, et reste sur la tienne d'ici là.</p>}
           {items.length === 0 ? <Empty title="Aucun produit pour l'instant">{d.manage && <a className="btn" href="#/buvette/tarifs">Ajouter les produits</a>}</Empty> : (
             <div className="baritems">
               {items.map(i => (
@@ -204,7 +248,16 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
           <h2>Mes consos</h2>
           {lines.length === 0 ? <Empty title="Rien pour l'instant" /> : (
             <div className="plist">
-              {shown.map(l => <LineRow key={l.id} l={l} action={b.canUndo(l, now) && <button className="btn ghost sm" disabled={busy} onClick={() => run(async () => { await bar.undo(l.id); await reload(); })}>Annuler</button>} />)}
+              {shown.map(l => {
+                const o = asked.get(l.id), waiting = o?.status === 'pending';
+                // La dernière demande pour cette conso : en attente, refusée ou restée sans réponse.
+                const note = !o || l.offered_by || l.cancelled_at ? null : waiting ? `demandée à ${o.to}` : o.status === 'refused' ? `${o.to} a refusé de l'offrir` : o.status === 'expired' ? `pas de réponse de ${o.to}` : null;
+                return <LineRow key={l.id} l={l} note={note} action={<>
+                  {waiting && <button className="btn ghost sm" disabled={busy} onClick={() => run(async () => { await bar.offerCancel(o.id); await reload(); }, 'Demande annulée.')}>Annuler la demande</button>}
+                  {offerOn && !waiting && b.canOffer(l, now) && <button className="btn ghost sm" onClick={() => setOffering(l)}><Icon name="swap" size={14} />Transférer</button>}
+                  {b.canUndo(l, now) && <button className="btn ghost sm" disabled={busy} onClick={() => run(async () => { await bar.undo(l.id); await reload(); })}>Annuler</button>}
+                </>} />;
+              })}
             </div>
           )}
           {lines.length > 8 && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setAll(!all)}>{all ? 'Réduire' : `Afficher les ${lines.length} dernières`}</button>}
@@ -217,16 +270,23 @@ function MySlate({ d, reload }: { d: BarData; reload: () => Promise<void> }) {
             </div>
           )}
         </section>
+        {/* Bien à part : régler l'ardoise de quelqu'un d'autre. */}
+        {d.gifts && d.offers && <GiftCard d={d} reload={reload} />}
       </div>
       {paying && <PayModal title="J'ai payé" ok="Déclarer" open={s.open} info={d.settings.payInfo} note="Ton solde baissera quand la trésorerie aura validé." onClose={() => setPaying(false)}
         onPay={async (amount, method) => { await bar.declare(amount, method); await reload(); }} done="Paiement déclaré, en attente de validation." />}
       {card && <CardModal amount={s.open} reload={reload} onClose={() => setCard(false)} />}
       {topup && <TopUpModal d={d} reload={reload} onClose={() => setTopup(false)} />}
+      {choosing && <OfferPicker d={d} title="Qui t'invite ?" onClose={() => setChoosing(false)}
+        text="Ta prochaine conso lui sera demandée. Elle passe sur son ardoise s'il accepte ; d'ici là, elle reste sur la tienne."
+        onPick={p => { setOfferTo(p); setPaidNow(false); setChoosing(false); }} />}
+      {offering && <AskOffer d={d} line={offering} reload={reload} onClose={() => setOffering(null)} />}
       {ask && (
         <Modal title={ask.name} small onClose={() => setAsk(null)}>
           <div className="stack">
             <p>{b.BLOCKED[b.blocked(s, a, ask) ?? 'closed']}</p>
             <p className="muted">{ask.name} : {b.money(ask.price)}. Ton solde en couvre {b.money(Math.max(0, b.coverOf(s)))}.</p>
+            {offerTo && <p className="muted">Payée tout de suite, elle ne pourra pas être offerte par {offerTo.name}.</p>}
             <div className="row end">
               <button className="btn" onClick={() => setAsk(null)}>Annuler</button>
               {a?.prepaid && <button className="btn" onClick={() => { setAsk(null); setTopup(true); }}>Recharger</button>}
@@ -300,11 +360,12 @@ function CardModal({ amount, reload, onClose }: { amount: number; reload: () => 
   );
 }
 
-export function LineRow({ l, action }: { l: BarLine; action?: React.ReactNode }) {
+export function LineRow({ l, action, note }: { l: BarLine; action?: React.ReactNode; note?: string | null }) {
   return (
     <div className={`prow ${l.cancelled_at ? 'barcancel' : ''}`}>
-      <span className="pname">{l.label}{l.guest && ' (invité)'}<small>{when(l.created_at)}{l.by && `, noté par ${l.by}`}{l.cancelled_at && ', annulé'}{l.queued && ', en attente de réseau'}</small></span>
-      <span className="acts"><b className="tnum">{b.money(l.price)}</b>{action}</span>
+      <span className="pname">{l.label}{l.guest && ' (invité)'}{l.for && `, offerte à ${l.for}`}<small>{when(l.created_at)}{l.by && `, noté par ${l.by}`}{l.offered_by && `, offerte par ${l.offered_by}`}{l.cancelled_at && ', annulé'}{l.queued && ', en attente de réseau'}{note && `, ${note}`}</small></span>
+      {/* Offerte par quelqu'un : plus sur cette ardoise, le prix est barré. */}
+      <span className="acts">{l.offered_by ? <s className="tnum muted" title="Pas sur cette ardoise : offerte">{b.money(l.price)}</s> : <b className="tnum">{b.money(l.price)}</b>}{action}</span>
     </div>
   );
 }
@@ -518,7 +579,8 @@ function Detail({ s, d, closedBy, override, reload, remind, onRefund, onQr, onCl
   const q = useLoad(() => bar.detail(id), [id, s.taken, s.paid, s.pending]);
   const [paying, setPaying] = useState(false);
   const [run, busy] = useAction();
-  const canCancel = (l: BarLine) => !l.cancelled_at && (l.item_id === null ? d.validate && !own : !own || b.canUndo(l, now));
+  // Offerte par quelqu'un : elle est sur l'ardoise de celui qui l'a offerte, c'est là qu'elle s'annule.
+  const canCancel = (l: BarLine) => !l.cancelled_at && !l.offered_by && (l.item_id === null ? d.validate && !own : !own || b.canUndo(l, now));
   return (
     <Modal title={s.name} onClose={onClose} wide>
       <div className="stack">

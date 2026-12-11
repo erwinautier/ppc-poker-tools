@@ -28,6 +28,8 @@ export type Rpc =
   | 'club_bar_account' | 'club_bar_set_account' | 'club_bar_set_writeoff' | 'club_bar_set_credit' | 'club_bar_refund_ask' | 'club_bar_refund_cancel'
   | 'club_bar_refund' | 'club_bar_writeoff' | 'club_bar_ledger'
   | 'club_bar_set_tarifs' | 'club_bar_paylink_create' | 'club_bar_paylink_revoke' | 'club_bar_paylink_info'
+  | 'club_bar_offers' | 'club_bar_offer_ask' | 'club_bar_offer_cancel' | 'club_bar_offer_answer' | 'club_bar_offer_seen'
+  | 'club_bar_gifts' | 'club_bar_gift_ask' | 'club_bar_gift_cancel' | 'club_bar_gift_answer' | 'club_bar_gift_seen'
   | 'club_save_join_faq' | 'club_save_legal' | 'club_agenda'
   | 'club_merge_members' | 'club_guest_names' | 'club_claim_guest'
   | 'club_social_feed' | 'club_social_refresh';

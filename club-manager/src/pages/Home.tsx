@@ -1,9 +1,9 @@
 import { useBar } from '../lib/barContext';
-import { isLate, signedDue, unseen } from '../lib/bar';
+import { giftFrom, isLate, money, signedDue, unseen } from '../lib/bar';
 import { entriesOf, knockoutsOf, listChampionships, listTournaments, useClub, useLoad } from '../lib/club';
 import { standings } from '../lib/scoring';
 import * as f from '../lib/format';
-import { Empty, State } from '../components/ui';
+import { Empty, Icon, State } from '../components/ui';
 import { LiveTicket, TournamentRow } from '../components/cards';
 import { SocialFeed } from '../components/SocialFeed';
 
@@ -14,6 +14,8 @@ export function Home() {
   const cards = unseen(tab);
   const refunds = tab?.validate ? tab.account?.team?.refunds.length ?? 0 : 0;
   const erase = tab?.manage ? tab.account?.team?.writeoffs.length ?? 0 : 0;
+  const toOffer = tab?.offers?.received ?? [];
+  const gifted = tab?.gifts?.received ?? [];
   const q = useLoad(async () => {
     const [tournaments, championships] = await Promise.all([listTournaments(), listChampionships()]);
     const active = championships.filter(c => c.status === 'active').slice(0, 2);
@@ -51,6 +53,18 @@ export function Home() {
         <div className="card warn row between">
           <span>Ton ardoise à la buvette : <b className="debt">{signedDue(tab.slate.open)}</b>.</span>
           <a className="btn" href="#/buvette">Voir mon ardoise</a>
+        </div>
+      )}
+      {gifted.length > 0 && (
+        <div className="card gift row between">
+          <span className="gifthead"><Icon name="heart" />{gifted.length > 1 ? `${gifted.length} adhérents aimeraient régler ton ardoise` : `${giftFrom(gifted[0])} aimerait régler ton ardoise`}.</span>
+          <a className="btn primary" href="#/buvette">Voir</a>
+        </div>
+      )}
+      {toOffer.length > 0 && (
+        <div className="card note row between">
+          <span>{toOffer.length > 1 ? `${toOffer.length} consos de la buvette attendent que tu les offres` : `${toOffer[0].from} aimerait que tu lui offres : ${toOffer[0].label}, ${money(toOffer[0].price)}`}.</span>
+          <a className="btn" href="#/buvette">{toOffer.length > 1 ? 'Voir les demandes' : 'Répondre'}</a>
         </div>
       )}
       {toCheck > 0 && (

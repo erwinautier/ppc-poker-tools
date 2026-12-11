@@ -1,6 +1,6 @@
 /** Buvette sur la vraie base : les fonctions de 003_club_bar.sql, et les consos gardées sans réseau. */
 import { DbError, MissingRpc, type Api, type Rpc } from './api';
-import { bySize, totals, type Account, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type Ledger, type Online, type OnlineStatus, type PayLinkInfo, type RawSlate } from './bar';
+import { bySize, totals, type Account, type BarApi, type BarData, type BarLine, type BarPayment, type Counter, type ItemStat, type Kiosk, type Ledger, type Gifts, type Offers, type Online, type OnlineStatus, type PayLinkInfo, type RawSlate } from './bar';
 import { createQueue, type Op, type Queue } from './barQueue';
 import { kioskKey } from './kiosk';
 
@@ -72,10 +72,11 @@ export function createCloudBar(api: Api): BarApi {
       if (!who) return null;
       let raw: Raw;
       try {
-        // Paiement en ligne et compte : absents tant que les scripts 008 et 010 ne sont pas exécutés.
+        // Paiement en ligne, compte et consos offertes : absents tant que les scripts 008, 010 et 019 ne sont pas exécutés.
         const optional = <T>(fn: Rpc) => api.rpc<T>(fn).catch(e => { if (e instanceof MissingRpc) return null; throw e; });
-        const [r, online, account] = await Promise.all([api.rpc<Raw>('club_bar_load'), optional<Online>('club_bar_online'), optional<Account>('club_bar_account')]);
-        raw = { ...r, online, account };
+        const [r, online, account, offers, gifts] = await Promise.all([api.rpc<Raw>('club_bar_load'), optional<Online>('club_bar_online'),
+          optional<Account>('club_bar_account'), optional<Offers>('club_bar_offers'), optional<Gifts>('club_bar_gifts')]);
+        raw = { ...r, online, account, offers, gifts };
         last = { who, raw };
       } catch (e) {
         if (e instanceof MissingRpc) return null;
@@ -155,6 +156,14 @@ export function createCloudBar(api: Api): BarApi {
     paylinkRevoke: p_member => api.rpc('club_bar_paylink_revoke', { p_member }),
     paylinkInfo: p_key => api.rpc<PayLinkInfo>('club_bar_paylink_info', { p_key }),
     payByLink: async (key, amount) => (await api.invoke<{ url: string }>('bar-pay', { action: 'link', key, ...(amount === undefined ? {} : { amount }) })).url,
+    offerAsk: (p_line, p_to) => api.rpc<string>('club_bar_offer_ask', { p_line, p_to }),
+    offerCancel: p_offer => api.rpc('club_bar_offer_cancel', { p_offer }),
+    offerAnswer: (p_offer, p_ok, paid = false) => api.rpc('club_bar_offer_answer', { p_offer, p_ok, ...(paid ? { p_paid: 'cash' } : {}) }),
+    offerSeen: () => api.rpc('club_bar_offer_seen'),
+    giftAsk: (p_to, o = {}) => api.rpc<string>('club_bar_gift_ask', { p_to, p_cap: o.cap ?? null, p_anonymous: !!o.anonymous, p_note: o.note ?? '' }),
+    giftCancel: p_gift => api.rpc('club_bar_gift_cancel', { p_gift }),
+    giftAnswer: (p_gift, p_ok) => api.rpc<number>('club_bar_gift_answer', { p_gift, p_ok }),
+    giftSeen: () => api.rpc('club_bar_gift_seen'),
     kiosks: () => api.rpc<Kiosk[]>('club_bar_kiosks'),
     createKiosk: p_name => api.rpc<string>('club_bar_create_kiosk', { p_name }),
     revokeKiosk: p_id => api.rpc('club_bar_revoke_kiosk', { p_id }),

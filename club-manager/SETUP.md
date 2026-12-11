@@ -445,6 +445,41 @@ publications déjà là restent : refais l'étape 3, puis l'étape 4. Pour tout 
 
 Si tu relances un jour `001_club.sql`, relance celui-ci ensuite.
 
+## 2 octodecies. Les gestes entre adhérents : offrir une conso, régler une ardoise
+
+Dans l'éditeur SQL, exécute `supabase/019_club_bar_offer.sql` (une fois), après `010_club_bar_account.sql`.
+Le bilan affiche `tables_gestes = 2`, `fonctions = 10` et `fusion_completee = 1` (0 si `017_club_merge.sql`
+n'est pas passé : rien de grave, relance 019 après lui).
+
+**Se faire offrir une conso.** Un adhérent qui se fait inviter demande à un autre adhérent de lui offrir
+sa conso : au moment de la prendre (**Offerte par…** à côté de **Pour un invité**) ou après coup
+(**Transférer** dans **Mes consos**, pendant trois jours). Celui qui invite voit une fenêtre à l'ouverture
+de l'application, une carte sur l'accueil et dans la Buvette, et la pastille du menu : il **offre** ou
+**refuse**.
+
+- Tant qu'il n'a pas accepté, la conso reste sur l'ardoise de celui qui a bu ; sans réponse sous 48 heures,
+  la demande expire.
+- Acceptée, elle passe sur l'ardoise de celui qui offre, au prix noté pour celui qui a bu (le supplément
+  d'un non-premium reste dû), avec les règles de **son** ardoise (fermée, alcool) ; il peut aussi la payer
+  tout de suite en espèces.
+- Seuls les adhérents qui ont l'application peuvent recevoir une demande. Une conso payée tout de suite
+  ne s'offre pas.
+
+**Régler l'ardoise de quelqu'un.** Carte à part, en bas de **Mon solde** : **Faire un geste**. On choisit
+l'adhérent, un plafond si on veut (sinon toute son ardoise), signé ou discret (« quelqu'un du club »), et un
+petit mot. L'autre reçoit la proposition (fenêtre à l'ouverture, avant le rappel d'ardoise) et l'accepte
+ou non.
+
+- Celui qui paie ne voit jamais l'ardoise de l'autre : le montant n'est fixé qu'à l'acceptation (l'ardoise
+  du moment, déclarations en attente déduites, au plus le plafond) et passe alors sur son compte. Il le
+  découvre à ce moment-là et le règle comme d'habitude. Si son ardoise est fermée, au plus son avance.
+- Discret : la trésorerie voit toujours qui a payé (journal, colonne « Par »).
+- Sans réponse sous 48 heures, la proposition expire. Un règlement fait ne s'annule pas : la trésorerie
+  ajoute une correction si besoin.
+
+Sans ce script, rien ne change. Si tu relances `003_club_bar.sql` ou `017_club_merge.sql`, relance
+celui-ci ensuite.
+
 ## 3. Autoriser le lien « mot de passe oublié »
 
 Dans **Authentication > URL Configuration > Redirect URLs**, ajoute l'adresse
